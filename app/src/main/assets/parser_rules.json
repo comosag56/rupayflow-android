@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "ignoreKeywords": [
+    "\\botp\\b",
+    "one time password",
+    "verification code",
+    "do not share",
+    "\\bdeclined\\b",
+    "\\bfailed\\b",
+    "unsuccessful",
+    "could not be processed",
+    "insufficient balance",
+    "insufficient funds",
+    "available balance alert",
+    "low balance",
+    "mandate",
+    "autopay request",
+    "collect request",
+    "requested money",
+    "has requested",
+    "is requesting",
+    "payment request",
+    "pending request",
+    "cashback offer",
+    "pre-approved",
+    "loan offer",
+    "credit card offer",
+    "statement is generated",
+    "bill is due",
+    "emi due",
+    "recharge now",
+    "scratch card",
+    "won a reward",
+    "you won",
+    "unlock cashback"
+  ],
+  "upiAppPackages": [
+    { "packageName": "com.google.android.apps.nbu.paisa.user", "label": "GPay" },
+    { "packageName": "com.phonepe.app", "label": "PhonePe" },
+    { "packageName": "net.one97.paytm", "label": "Paytm" },
+    { "packageName": "in.org.npci.upiapp", "label": "BHIM" },
+    { "packageName": "in.amazon.mShop.android.shopping", "label": "Amazon Pay" },
+    { "packageName": "com.dreamplug.androidapp", "label": "CRED" },
+    { "packageName": "com.whatsapp", "label": "WhatsApp Pay" },
+    { "packageName": "com.csam.icici.bank.imobile", "label": "iMobile" },
+    { "packageName": "com.snapwork.hdfc", "label": "HDFC Bank" },
+    { "packageName": "com.sbi.lotusintouch", "label": "YONO SBI" },
+    { "packageName": "com.axis.mobile", "label": "Axis Mobile" },
+    { "packageName": "com.msf.kbank.mobile", "label": "Kotak811" },
+    { "packageName": "money.jupiter", "label": "Jupiter" },
+    { "packageName": "com.epifi.paisa", "label": "Fi Money" }
+  ],
+  "bankSenderMappings": [
+    { "pattern": "HDFC", "bankName": "HDFC Bank" },
+    { "pattern": "SBI|CBSSBI|SBIPSG|SBIINB|ATMSBI", "bankName": "SBI" },
+    { "pattern": "ICICI", "bankName": "ICICI Bank" },
+    { "pattern": "AXIS", "bankName": "Axis Bank" },
+    { "pattern": "KOTAK|KMB", "bankName": "Kotak Bank" },
+    { "pattern": "PNB", "bankName": "PNB" },
+    { "pattern": "BOB|BARODA", "bankName": "Bank of Baroda" },
+    { "pattern": "CANBNK|CANARA", "bankName": "Canara Bank" },
+    { "pattern": "IDFCFB|IDFC", "bankName": "IDFC First" },
+    { "pattern": "FEDBNK|FEDERAL", "bankName": "Federal Bank" },
+    { "pattern": "INDUSB|INDUSIND", "bankName": "IndusInd Bank" },
+    { "pattern": "YESBNK|YESBANK", "bankName": "Yes Bank" },
+    { "pattern": "JUPITR|JUPITER", "bankName": "Jupiter" },
+    { "pattern": "FIMONEY|EPF", "bankName": "Fi Money" },
+    { "pattern": "PAYTM", "bankName": "Paytm Payments" },
+    { "pattern": "UNIONB", "bankName": "Union Bank" },
+    { "pattern": "IOBCHN", "bankName": "Indian Overseas" },
+    { "pattern": "INDBNK", "bankName": "Indian Bank" },
+    { "pattern": "BOIIND", "bankName": "Bank of India" },
+    { "pattern": "SLICE", "bankName": "Slice" },
+    { "pattern": "ONECARD", "bankName": "OneCard" }
+  ],
+  "debitKeywords": [
+    "\\bdebited\\b",
+    "\\bsent\\b",
+    "\\bpaid\\b",
+    "\\bspent\\b",
+    "\\bwithdrawn\\b",
+    "\\btransferred\\b",
+    "\\bpayment of\\b",
+    "\\bpurchased\\b",
+    "debited from",
+    "paid to",
+    "sent to"
+  ],
+  "creditKeywords": [
+    "\\bcredited\\b",
+    "\\breceived\\b",
+    "\\bdeposited\\b",
+    "\\brefund(?:ed)?\\b",
+    "\\bcredited with\\b",
+    "received from",
+    "paid you",
+    "sent you"
+  ],
+  "amountPatterns": [
+    "(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+    "(?:debited|credited|paid|sent|received|spent)\\s+(?:by|for|with|of)?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+  ],
+  "accountLast4Patterns": [
+    "(?:a/c|acct?|account|card|xx+)\\s*(?:no\\.?|ending|number)?\\s*(?:x+|\\*+|-)*([0-9]{4})",
+    "from\\s+(?:a/c|acct?|bank)\\s*[*xX]+([0-9]{4})",
+    "to\\s+(?:a/c|acct?|bank)\\s*[*xX]+([0-9]{4})"
+  ],
+  "utrPatterns": [
+    "(?:upi\\s*(?:ref(?:erence)?|txn|transaction)?\\s*(?:no\\.?|id|#)?|utr|rrn|ref(?:erence)?\\s*(?:no\\.?|id)?)\\s*[:\\-#]?\\s*([0-9A-Za-z]{8,22})"
+  ],
+  "upiIdPattern": "([a-zA-Z0-9._\\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,})",
+  "merchantPatterns": [
+    "(?:paid to|sent to|to vpa|towards|at|info[:\\s]+upi/[0-9a-z]+/)\\s*([A-Za-z0-9][A-Za-z0-9 &._\\-'/]{1,42}?)(?:\\s+(?:on|via|ref|upi|using|from|not|if|bal|avl|for|\\.|$)|[\\.,;\\n]|$)",
+    "(?:from|by)\\s+([A-Za-z0-9][A-Za-z0-9 &._\\-'/]{1,42}?)(?:\\s+(?:on|via|ref|upi|to|in|bal|avl|\\.|$)|[\\.,;\\n]|$)",
+    "to\\s+([A-Za-z][A-Za-z0-9 &._\\-']{1,38}?)(?:\\s+(?:on|via|ref|upi|using|from|not|bal|avl|\\.|$)|[\\.,;\\n]|$)"
+  ],
+  "bankSmsTemplates": [
+    {
+      "id": "hdfc_upi_debit",
+      "bankName": "HDFC Bank",
+      "type": "DEBIT",
+      "regex": "(?:sent|debited)\\s+(?:rs\\.?|inr|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+from\\s+hdfc\\s+bank\\s+a/c\\s*[x*]*?(?<account>[0-9]{4})\\s+to\\s+(?<merchant>[^\\n.]+?)\\s+on\\s+",
+      "flags": "i"
+    },
+    {
+      "id": "hdfc_upi_credit",
+      "bankName": "HDFC Bank",
+      "type": "CREDIT",
+      "regex": "(?:rs\\.?|inr|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+(?:credited|received)\\s+.*?(?:a/c|account)\\s*[x*]*?(?<account>[0-9]{4}).*?(?:from|by|vpa)\\s+(?<merchant>[^\\n.]+?)(?:\\s+on\\s+|\\.|\\s+upi|\\s+ref|$)",
+      "flags": "i"
+    },
+    {
+      "id": "sbi_upi_debit",
+      "bankName": "SBI",
+      "type": "DEBIT",
+      "regex": "dear\\s+upi\\s+user\\s+(?:your\\s+)?a/c\\s*[x*]*?(?<account>[0-9]{4})\\s+debited\\s+by\\s+(?:rs\\.?|inr|₹)?\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?).*?(?:trf\\s+to|to)\\s+(?<merchant>[^\\n.]+?)(?:\\s+ref|\\s+if\\s+not|\\.|$)",
+      "flags": "i"
+    },
+    {
+      "id": "icici_upi_debit",
+      "bankName": "ICICI Bank",
+      "type": "DEBIT",
+      "regex": "icici\\s+bank\\s+acct\\s*[x*]*?(?<account>[0-9]{4})\\s+debited\\s+(?:for|with)\\s+(?:rs\\.?|inr|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?).*?;\\s*(?<merchant>[^.;\\n]+?)\\s+credited",
+      "flags": "i"
+    },
+    {
+      "id": "axis_upi_debit",
+      "bankName": "Axis Bank",
+      "type": "DEBIT",
+      "regex": "(?:inr|rs\\.?|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+debited\\s+from\\s+a/c\\s*no\\.?\\s*[x*]*?(?<account>[0-9]{4}).*?(?:upi/p2[am]/[0-9]+/)(?<merchant>[^/\\n.]+)",
+      "flags": "i"
+    },
+    {
+      "id": "kotak_upi_debit",
+      "bankName": "Kotak Bank",
+      "type": "DEBIT",
+      "regex": "sent\\s+(?:rs\\.?|inr|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+from\\s+kotak\\s+bank\\s+ac\\s*[x*]*?(?<account>[0-9]{4})\\s+to\\s+(?<merchant>[^\\n.]+?)\\s+on\\s+",
+      "flags": "i"
+    },
+    {
+      "id": "gpay_received_notif",
+      "bankName": "GPay",
+      "type": "CREDIT",
+      "regex": "(?:^|—\\s*)(?<merchant>[^—\\n]+?)\\s+paid\\s+you\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)",
+      "flags": "i"
+    },
+    {
+      "id": "gpay_paid_notif",
+      "bankName": "GPay",
+      "type": "DEBIT",
+      "regex": "(?:you\\s+paid|paid)\\s+(?!you\\b)(?<merchant>[^\\n]+?)\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)",
+      "flags": "i"
+    },
+    {
+      "id": "phonepe_paid_notif",
+      "bankName": "PhonePe",
+      "type": "DEBIT",
+      "regex": "paid\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+to\\s+(?<merchant>[^\\n.]+?)(?:\\s+(?:via|on|ref|upi)\\b|\\.|$)",
+      "flags": "i"
+    },
+    {
+      "id": "phonepe_received_notif",
+      "bankName": "PhonePe",
+      "type": "CREDIT",
+      "regex": "received\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+from\\s+(?<merchant>[^\\n.]+?)(?:\\s+(?:via|on|ref|upi)\\b|\\.|$)",
+      "flags": "i"
+    }
+  ]
+}

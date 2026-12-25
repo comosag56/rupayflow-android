@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RupayFlow</string>
+    <string name="notification_listener_label">RupayFlow UPI Detector</string>
+    <string name="fgs_overlay_channel_name">Floating Prompt Service</string>
+    <string name="fgs_overlay_channel_desc">Brief notification shown while the floating category popup is open.</string>
+    <string name="txn_alert_channel_name">UPI Transaction Alerts</string>
+    <string name="txn_alert_channel_desc">Fallback notifications to categorize detected UPI transactions.</string>
+    <string name="budget_alert_channel_name">Budget Alerts</string>
+    <string name="budget_alert_channel_desc">Alerts when spending approaches or crosses your budget limit.</string>
+</resources>
