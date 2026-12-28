@@ -8,3 +8,5 @@ app/build/
 app/schemas/
 *.apk
 *.aab
+*.jks
+*.keystore
