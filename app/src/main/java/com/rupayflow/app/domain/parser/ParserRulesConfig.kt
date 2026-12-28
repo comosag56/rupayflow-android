@@ -5,13 +5,16 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class ParserRulesConfig(
-    val version: Int = 1,
+    val version: Int = 2,
     val ignoreKeywords: List<String> = emptyList(),
+    val chatAppPackages: List<String> = listOf("com.whatsapp"),
     val upiAppPackages: List<AppPackageRule> = emptyList(),
     val bankSenderMappings: List<BankSenderRule> = emptyList(),
     val debitKeywords: List<String> = emptyList(),
     val creditKeywords: List<String> = emptyList(),
     val amountPatterns: List<String> = emptyList(),
+    val nonCurrencyUnitSuffixPattern: String =
+        "^\\s*(?:videos?|photos?|images?|pics?|messages?|msgs?|files?|stickers?|voice\\s+notes?|notes?|gifs?|documents?|docs?|contacts?|points?|pts?|coins?|rewards?|days?|hours?|hrs?|mins?|minutes?|secs?|seconds?|weeks?|months?|years?|people|members?|times?|items?)\\b",
     val accountLast4Patterns: List<String> = emptyList(),
     val utrPatterns: List<String> = emptyList(),
     val upiIdPattern: String = "([a-zA-Z0-9._\\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,})",

@@ -1,6 +1,7 @@
 package com.rupayflow.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,30 +16,40 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rupayflow.app.ui.MainUiState
-import com.rupayflow.app.ui.components.CategoryDonutChart
-import com.rupayflow.app.ui.components.DailyBarsChart
+import com.rupayflow.app.ui.components.AnimatedProgressBar
+import com.rupayflow.app.ui.components.CategoryIcons
 import com.rupayflow.app.ui.components.DonutSliceUi
-import com.rupayflow.app.ui.components.EmptyStateCard
-import com.rupayflow.app.ui.components.IncomeExpenseBarChart
+import com.rupayflow.app.ui.components.EmptyStateBlock
+import com.rupayflow.app.ui.components.InteractiveCashFlowChart
+import com.rupayflow.app.ui.components.InteractiveDailyBarsChart
+import com.rupayflow.app.ui.components.InteractiveDonutChart
 import com.rupayflow.app.ui.components.MonthSelector
-import com.rupayflow.app.ui.components.RupayCard
 import com.rupayflow.app.ui.components.SectionHeader
+import com.rupayflow.app.ui.components.SurfaceGroup
 import com.rupayflow.app.ui.theme.RupayTheme
 import com.rupayflow.app.util.CurrencyFormatter
+import com.rupayflow.app.util.DateFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun InsightsScreen(
@@ -47,21 +58,26 @@ fun InsightsScreen(
     onNextMonth: () -> Unit
 ) {
     val summary = state.summary
+    var selectedCatId by remember(state.selectedMonth) { mutableStateOf<Long?>(null) }
+
     val slices = summary?.categoryBreakdown?.map { slice ->
         val cat = state.categoryMap[slice.categoryId]
         DonutSliceUi(
+            categoryId = slice.categoryId,
             label = cat?.name ?: "Uncategorized",
-            emoji = cat?.iconEmoji ?: "❓",
             amountPaise = slice.amountPaise,
             percentage = slice.percentage,
+            count = slice.count,
             color = cat?.let { Color(it.colorHex) } ?: RupayTheme.extra.subtleText
         )
     }.orEmpty()
 
+    val monthLabel = DateFormatter.formatMonth(state.selectedMonth)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
             Row(
@@ -78,80 +94,99 @@ fun InsightsScreen(
             }
         }
 
-        // Key metrics row
+        // Open stat strip directly on canvas
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StatCard(
-                    label = "Avg / day",
-                    value = CurrencyFormatter.formatCompactInr(summary?.avgDailyExpensePaise ?: 0L),
-                    modifier = Modifier.weight(1f)
+                OpenStat(
+                    label = "Daily average",
+                    value = CurrencyFormatter.formatCompactInr(summary?.avgDailyExpensePaise ?: 0L)
                 )
-                StatCard(
-                    label = "Biggest",
-                    value = CurrencyFormatter.formatCompactInr(summary?.biggestExpensePaise ?: 0L),
-                    modifier = Modifier.weight(1f)
+                OpenStat(
+                    label = "Largest payment",
+                    value = CurrencyFormatter.formatCompactInr(summary?.biggestExpensePaise ?: 0L)
                 )
                 val delta = summary?.momDeltaPercent
-                StatCard(
-                    label = "vs Last Mo",
+                OpenStat(
+                    label = "vs last month",
                     value = when {
                         delta == null -> "—"
                         delta >= 0f -> "+${String.format(Locale.US, "%.0f", delta)}%"
                         else -> "${String.format(Locale.US, "%.0f", delta)}%"
                     },
                     valueColor = when {
-                        delta == null -> MaterialTheme.colorScheme.onSurface
+                        delta == null -> MaterialTheme.colorScheme.onBackground
                         delta > 0f -> RupayTheme.extra.expense
                         else -> RupayTheme.extra.income
-                    },
-                    modifier = Modifier.weight(1f)
+                    }
                 )
             }
         }
 
-        // Donut Breakdown
+        // Interactive Category Donut
         item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(title = "Category Breakdown")
+            SurfaceGroup(cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    SectionHeader(
+                        title = "By category",
+                        actionText = if (selectedCatId != null) "Reset" else null,
+                        onActionClick = { selectedCatId = null }
+                    )
                     Spacer(Modifier.height(14.dp))
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CategoryDonutChart(
+                        InteractiveDonutChart(
                             slices = slices,
-                            totalPaise = summary?.totalExpensePaise ?: 0L
+                            totalPaise = summary?.totalExpensePaise ?: 0L,
+                            selectedCategoryId = selectedCatId,
+                            onSelectSlice = { selectedCatId = it }
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
-                    if (slices.isEmpty()) {
-                        Text(
-                            text = "No expenses recorded for this month yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = RupayTheme.extra.subtleText
-                        )
-                    } else {
-                        slices.forEach { slice ->
+                    if (slices.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        slices.forEachIndexed { idx, slice ->
+                            val isSelected = selectedCatId == slice.categoryId
+                            val cat = state.categoryMap[slice.categoryId]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 5.dp),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isSelected) slice.color.copy(alpha = 0.12f) else Color.Transparent
+                                    )
+                                    .clickable {
+                                        selectedCatId = if (isSelected) null else slice.categoryId
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
+                                        .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(slice.color)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(text = "${slice.emoji} ${slice.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        .background(slice.color.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = CategoryIcons.forCategory(cat),
+                                        contentDescription = null,
+                                        tint = slice.color,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = "${(slice.percentage * 100).toInt()}%",
+                                    text = slice.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${(slice.percentage * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     color = RupayTheme.extra.subtleText,
                                     modifier = Modifier.width(36.dp)
@@ -162,30 +197,40 @@ fun InsightsScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+                            if (idx < slices.lastIndex && !isSelected) {
+                                HorizontalDivider(
+                                    color = RupayTheme.extra.hairline,
+                                    modifier = Modifier.padding(start = 46.dp, end = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 6-Month Income vs Expense
+        // 6-Month Cash Flow with Net Line
         item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(title = "6-Month Cash Flow")
-                    Spacer(Modifier.height(14.dp))
-                    IncomeExpenseBarChart(data = state.monthlySeries)
+            SurfaceGroup(cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    SectionHeader(title = "6-month cash flow")
+                    Spacer(Modifier.height(12.dp))
+                    InteractiveCashFlowChart(data = state.monthlySeries)
                 }
             }
         }
 
-        // Daily Spending Bars
+        // Daily Spending Bars with Average Line
         item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(title = "Daily Spend Rhythm")
-                    Spacer(Modifier.height(12.dp))
-                    DailyBarsChart(points = summary?.dailySeries ?: emptyList())
+            SurfaceGroup(cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    SectionHeader(title = "Daily spending")
+                    Spacer(Modifier.height(10.dp))
+                    InteractiveDailyBarsChart(
+                        points = summary?.dailySeries ?: emptyList(),
+                        avgDailyPaise = summary?.avgDailyExpensePaise ?: 0L,
+                        monthLabel = monthLabel
+                    )
                 }
             }
         }
@@ -193,26 +238,26 @@ fun InsightsScreen(
         // Top Merchants Leaderboard
         val topMerchants = summary?.topMerchants.orEmpty()
         item {
-            if (topMerchants.isEmpty()) {
-                EmptyStateCard(
-                    emoji = "🏪",
-                    title = "No merchant insights yet",
-                    subtitle = "Once transactions are logged, your top spending spots appear here."
-                )
-            } else {
-                RupayCard {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        SectionHeader(title = "Top Merchants")
-                        Spacer(Modifier.height(10.dp))
+            SurfaceGroup(cornerRadius = 22.dp) {
+                if (topMerchants.isEmpty()) {
+                    EmptyStateBlock(
+                        icon = Icons.Rounded.Storefront,
+                        title = "No merchant stats yet",
+                        subtitle = "Your most frequent spending spots will show up here."
+                    )
+                } else {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        SectionHeader(title = "Top merchants")
+                        Spacer(Modifier.height(12.dp))
                         val maxMerchant = topMerchants.maxOf { it.amountPaise }.coerceAtLeast(1L)
                         topMerchants.forEach { m ->
-                            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                            Column(modifier = Modifier.padding(vertical = 7.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "${m.merchant} (${m.count})",
+                                        text = "${m.merchant}  ·  ${m.count}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -222,15 +267,11 @@ fun InsightsScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { (m.amountPaise.toFloat() / maxMerchant.toFloat()).coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp),
+                                Spacer(Modifier.height(6.dp))
+                                AnimatedProgressBar(
+                                    progress = m.amountPaise.toFloat() / maxMerchant.toFloat(),
                                     color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    strokeCap = StrokeCap.Round
+                                    height = 5.dp
                                 )
                             }
                         }
@@ -244,22 +285,19 @@ fun InsightsScreen(
 }
 
 @Composable
-private fun StatCard(
+private fun OpenStat(
     label: String,
     value: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
+    valueColor: Color = MaterialTheme.colorScheme.onBackground
 ) {
-    RupayCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = RupayTheme.extra.subtleText)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontSize = 15.sp),
-                color = valueColor,
-                fontWeight = FontWeight.Bold
-            )
-        }
+    Column {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = RupayTheme.extra.subtleText)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            color = valueColor,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

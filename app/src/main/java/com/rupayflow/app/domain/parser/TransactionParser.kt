@@ -8,8 +8,8 @@ import java.math.RoundingMode
 import java.util.regex.Pattern
 
 /**
- * Pure-Kotlin, data-driven transaction parser loaded from `assets/parser_rules.json`
- * (with optional user override file). Testable directly on JVM without Android runtime.
+ * Pure-Kotlin, data-driven transaction parser loaded from `assets/parser_rules.json`.
+ * Testable directly on JVM without Android runtime.
  */
 class TransactionParser(private val config: ParserRulesConfig) {
 
@@ -25,6 +25,10 @@ class TransactionParser(private val config: ParserRulesConfig) {
     private val amountRegexes = config.amountPatterns.map {
         Pattern.compile(it, Pattern.CASE_INSENSITIVE)
     }
+    private val nonCurrencyUnitRegex = Pattern.compile(
+        config.nonCurrencyUnitSuffixPattern,
+        Pattern.CASE_INSENSITIVE
+    )
     private val accountRegexes = config.accountLast4Patterns.map {
         Pattern.compile(it, Pattern.CASE_INSENSITIVE)
     }
@@ -39,13 +43,18 @@ class TransactionParser(private val config: ParserRulesConfig) {
         Pattern.compile(it.pattern, Pattern.CASE_INSENSITIVE) to it.bankName
     }
     private val appPackageMap = config.upiAppPackages.associate { it.packageName to it.label }
+    private val chatAppPackages = config.chatAppPackages.toSet()
 
     private val compiledTemplates = config.bankSmsTemplates.map { tpl ->
         val flags = if (tpl.flags.contains("i", ignoreCase = true)) Pattern.CASE_INSENSITIVE else 0
         tpl to Pattern.compile(tpl.regex, flags)
     }
 
+    private val currencyMarkerRegex = Pattern.compile("(?:INR|Rs\\.?|₹)", Pattern.CASE_INSENSITIVE)
+
     fun isSupportedApp(packageName: String): Boolean = appPackageMap.containsKey(packageName)
+
+    fun isChatApp(packageName: String): Boolean = chatAppPackages.contains(packageName)
 
     fun labelForPackage(packageName: String): String? = appPackageMap[packageName]
 
@@ -59,7 +68,7 @@ class TransactionParser(private val config: ParserRulesConfig) {
         if (cleaned.isBlank() || shouldIgnore(cleaned)) return null
 
         val bankName = detectBankName(sender, cleaned)
-        val templateHit = tryTemplates(cleaned, bankName)
+        val templateHit = tryTemplates(cleaned, bankName, restrictToLabel = null)
         val type = templateHit?.type ?: detectType(cleaned) ?: return null
         val amountPaise = templateHit?.amountPaise ?: extractAmountPaise(cleaned) ?: return null
         if (amountPaise <= 0L) return null
@@ -94,10 +103,43 @@ class TransactionParser(private val config: ParserRulesConfig) {
         timestamp: Long
     ): ParsedTransaction? {
         val appLabel = appPackageMap[packageName] ?: return null
-        val combined = normalizeText(listOf(title, text).filter { it.isNotBlank() }.joinToString(" — "))
+        val cleanTitle = normalizeText(title)
+        val cleanText = normalizeText(text)
+        val combined = listOf(cleanTitle, cleanText).filter { it.isNotBlank() }.joinToString(" — ")
         if (combined.isBlank() || shouldIgnore(combined)) return null
 
-        val templateHit = tryTemplates(combined, appLabel)
+        // Chat apps (e.g. WhatsApp) carry normal messages like "Sent 3 videos" or
+        // "Bro I sent ₹500 yesterday". Require an explicit currency marker AND an exact
+        // anchored payment-template match against the notification body ONLY.
+        if (isChatApp(packageName)) {
+            if (!currencyMarkerRegex.matcher(cleanText).find()) return null
+            val templateHit = tryTemplates(cleanText, appLabel, restrictToLabel = appLabel) ?: return null
+            if (templateHit.amountPaise <= 0L) return null
+
+            val upiId = extractFirstGroup(upiIdRegex, cleanText)
+            val accountLast4 = templateHit.accountLast4 ?: extractFirstFromList(accountRegexes, cleanText)
+            val utrRef = extractFirstFromList(utrRegexes, cleanText)?.uppercase()
+            val merchantRaw = templateHit.merchant ?: upiId ?: appLabel
+
+            return ParsedTransaction(
+                amountPaise = templateHit.amountPaise,
+                type = templateHit.type,
+                merchant = cleanMerchantName(merchantRaw),
+                upiId = upiId?.lowercase(),
+                accountLast4 = accountLast4,
+                bankName = detectBankName("", cleanText),
+                utrRef = utrRef,
+                sourceApp = appLabel,
+                sourceType = TransactionSource.NOTIFICATION,
+                timestamp = timestamp,
+                rawPreview = cleanText.take(260)
+            )
+        }
+
+        // Dedicated payment / banking apps still require an explicit currency marker.
+        if (!currencyMarkerRegex.matcher(combined).find()) return null
+
+        val templateHit = tryTemplates(combined, appLabel, restrictToLabel = null)
         val type = templateHit?.type ?: detectType(combined) ?: return null
         val amountPaise = templateHit?.amountPaise ?: extractAmountPaise(combined) ?: return null
         if (amountPaise <= 0L) return null
@@ -107,7 +149,7 @@ class TransactionParser(private val config: ParserRulesConfig) {
         val utrRef = extractFirstFromList(utrRegexes, combined)?.uppercase()
         val merchantRaw = templateHit?.merchant
             ?: extractFirstFromList(merchantRegexes, combined)
-            ?: inferMerchantFromTitle(title)
+            ?: inferMerchantFromTitle(cleanTitle)
             ?: upiId
             ?: appLabel
 
@@ -164,14 +206,26 @@ class TransactionParser(private val config: ParserRulesConfig) {
         val bankName: String
     )
 
-    private fun tryTemplates(text: String, preferredLabel: String?): TemplateHit? {
-        val ordered = compiledTemplates.sortedByDescending { (tpl, _) ->
-            if (preferredLabel != null && tpl.bankName.equals(preferredLabel, ignoreCase = true)) 1 else 0
+    private fun tryTemplates(
+        text: String,
+        preferredLabel: String?,
+        restrictToLabel: String?
+    ): TemplateHit? {
+        val candidates = if (restrictToLabel != null) {
+            compiledTemplates.filter { (tpl, _) ->
+                tpl.bankName.equals(restrictToLabel, ignoreCase = true)
+            }
+        } else {
+            compiledTemplates.sortedByDescending { (tpl, _) ->
+                if (preferredLabel != null && tpl.bankName.equals(preferredLabel, ignoreCase = true)) 1 else 0
+            }
         }
-        for ((tpl, pattern) in ordered) {
+
+        for ((tpl, pattern) in candidates) {
             val matcher = pattern.matcher(text)
             if (matcher.find()) {
                 val amountStr = safeNamedGroup(matcher, "amount") ?: continue
+                if (isFollowedByNonCurrencyUnit(text, safeNamedGroupEnd(matcher, "amount"))) continue
                 val amountPaise = parseRupeesToPaise(amountStr) ?: continue
                 val type = if (tpl.type.equals("CREDIT", ignoreCase = true)) {
                     TransactionType.CREDIT
@@ -190,6 +244,11 @@ class TransactionParser(private val config: ParserRulesConfig) {
         return null
     }
 
+    private fun isFollowedByNonCurrencyUnit(text: String, endIndex: Int): Boolean {
+        if (endIndex < 0 || endIndex >= text.length) return false
+        return nonCurrencyUnitRegex.matcher(text.substring(endIndex)).find()
+    }
+
     private fun safeNamedGroup(matcher: java.util.regex.Matcher, name: String): String? {
         return try {
             matcher.group(name)?.trim()?.takeIf { it.isNotEmpty() }
@@ -198,11 +257,23 @@ class TransactionParser(private val config: ParserRulesConfig) {
         }
     }
 
+    private fun safeNamedGroupEnd(matcher: java.util.regex.Matcher, name: String): Int {
+        return try {
+            matcher.end(name)
+        } catch (_: IllegalArgumentException) {
+            -1
+        }
+    }
+
     private fun extractAmountPaise(text: String): Long? {
         for (regex in amountRegexes) {
-            val raw = extractFirstGroup(regex, text) ?: continue
-            val parsed = parseRupeesToPaise(raw)
-            if (parsed != null && parsed > 0L) return parsed
+            val matcher = regex.matcher(text)
+            while (matcher.find() && matcher.groupCount() >= 1) {
+                val raw = matcher.group(1)?.trim() ?: continue
+                if (isFollowedByNonCurrencyUnit(text, matcher.end(1))) continue
+                val parsed = parseRupeesToPaise(raw)
+                if (parsed != null && parsed > 0L) return parsed
+            }
         }
         return null
     }
@@ -228,8 +299,9 @@ class TransactionParser(private val config: ParserRulesConfig) {
         val trimmed = title.trim()
         val genericTitles = setOf(
             "google pay", "gpay", "phonepe", "paytm", "bhim",
-            "amazon pay", "cred", "payment successful", "money sent",
-            "money received", "transaction alert", "upi"
+            "amazon pay", "cred", "whatsapp", "whatsapp pay",
+            "payment successful", "money sent", "money received",
+            "transaction alert", "upi"
         )
         return trimmed.takeIf { it.isNotBlank() && it.lowercase() !in genericTitles }
     }

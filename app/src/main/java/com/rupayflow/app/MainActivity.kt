@@ -7,6 +7,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +28,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -61,6 +68,7 @@ import com.rupayflow.app.ui.screens.MoreScreen
 import com.rupayflow.app.ui.screens.PlanScreen
 import com.rupayflow.app.ui.screens.QuickCategorizeSheet
 import com.rupayflow.app.ui.theme.RupayFlowTheme
+import com.rupayflow.app.ui.theme.RupayMotion
 import com.rupayflow.app.ui.theme.RupayTheme
 
 private enum class NavTab(val label: String, val icon: ImageVector) {
@@ -68,7 +76,7 @@ private enum class NavTab(val label: String, val icon: ImageVector) {
     LEDGER("Ledger", Icons.Rounded.ReceiptLong),
     INSIGHTS("Insights", Icons.Rounded.BarChart),
     PLAN("Plan", Icons.Rounded.AccountBalanceWallet),
-    MORE("More", Icons.Rounded.Tune)
+    SETTINGS("Settings", Icons.Rounded.Settings)
 }
 
 class MainActivity : FragmentActivity() {
@@ -89,7 +97,6 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
 
-            // Refresh permissions whenever user returns from Settings
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -153,7 +160,7 @@ class MainActivity : FragmentActivity() {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock RupayFlow")
-            .setSubtitle("Confirm your identity to view your finances")
+            .setSubtitle("Verify your identity to continue")
             .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(info)
@@ -177,7 +184,7 @@ private fun AppLockScreen(onUnlockClick: () -> Unit) {
             )
             Text("RupayFlow is locked", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Unlock to access your transactions & budgets.",
+                "Unlock to view your finances",
                 style = MaterialTheme.typography.bodySmall,
                 color = RupayTheme.extra.subtleText
             )
@@ -215,10 +222,12 @@ private fun MainScaffold(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
             ) {
                 NavTab.entries.forEachIndexed { idx, tab ->
                     NavigationBarItem(
@@ -244,66 +253,77 @@ private fun MainScaffold(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (NavTab.entries[currentTab]) {
-                NavTab.HOME -> HomeScreen(
-                    state = state,
-                    onPrevMonth = viewModel::selectPreviousMonth,
-                    onNextMonth = viewModel::selectNextMonth,
-                    onOpenUncategorized = { showQuickSheet = true },
-                    onOpenLedger = { currentTab = NavTab.LEDGER.ordinal },
-                    onOpenInsights = { currentTab = NavTab.INSIGHTS.ordinal },
-                    onOpenPermissions = { currentTab = NavTab.MORE.ordinal },
-                    onTransactionClick = {
-                        if (!it.isCategorized && !it.isIgnored) showQuickSheet = true
-                        else currentTab = NavTab.LEDGER.ordinal
-                    }
-                )
-                NavTab.LEDGER -> LedgerScreen(
-                    state = state,
-                    onAddManual = viewModel::addManualTransaction,
-                    onUpdateTransaction = viewModel::updateTransaction,
-                    onDeleteTransaction = viewModel::deleteTransaction
-                )
-                NavTab.INSIGHTS -> InsightsScreen(
-                    state = state,
-                    onPrevMonth = viewModel::selectPreviousMonth,
-                    onNextMonth = viewModel::selectNextMonth
-                )
-                NavTab.PLAN -> PlanScreen(
-                    state = state,
-                    onSaveBudget = viewModel::saveBudget,
-                    onDeleteBudget = viewModel::deleteBudget,
-                    onAddGoal = viewModel::addGoal,
-                    onContributeGoal = viewModel::contributeToGoal,
-                    onDeleteGoal = viewModel::deleteGoal,
-                    onAddBill = viewModel::addBill,
-                    onMarkBillPaid = viewModel::markBillPaid,
-                    onDeleteBill = viewModel::deleteBill
-                )
-                NavTab.MORE -> MoreScreen(
-                    state = state,
-                    onRefreshPermissions = viewModel::refreshPermissions,
-                    onSimulateUpi = viewModel::simulateUpiPayment,
-                    onRunBackfill = viewModel::runSmsBackfill,
-                    onSetTheme = viewModel::setThemeMode,
-                    onSetOverlayEnabled = viewModel::setOverlayEnabled,
-                    onSetPromptOnCredit = viewModel::setPromptOnCredit,
-                    onSetAppLockEnabled = viewModel::setAppLockEnabled,
-                    onAddSelfUpiId = viewModel::addSelfUpiId,
-                    onRemoveSelfUpiId = viewModel::removeSelfUpiId,
-                    onSaveAccount = viewModel::saveAccount,
-                    onDeleteAccount = viewModel::deleteAccount,
-                    onAddCategory = viewModel::addCategory,
-                    onDeleteCategory = viewModel::deleteCategory,
-                    onDeleteRule = viewModel::deleteMerchantRule,
-                    onShareCsv = viewModel::shareCsvExport,
-                    onShareBackup = viewModel::shareBackupJson,
-                    onRestoreBackup = viewModel::restoreBackupJson,
-                    activeParserRulesJson = viewModel::readActiveParserRulesJson,
-                    hasCustomRules = viewModel::hasCustomParserRules,
-                    onSaveCustomRules = viewModel::saveCustomParserRules,
-                    onResetRules = viewModel::resetParserRules
-                )
+            AnimatedContent(
+                targetState = currentTab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (fadeIn(tween(RupayMotion.TAB_ENTER_MS, easing = RupayMotion.EaseOutExpo)) +
+                        slideInHorizontally(tween(RupayMotion.TAB_ENTER_MS, easing = RupayMotion.EaseOutExpo)) {
+                            if (forward) it / 16 else -it / 16
+                        }) togetherWith
+                        (fadeOut(tween(RupayMotion.TAB_EXIT_MS)) +
+                            slideOutHorizontally(tween(RupayMotion.TAB_EXIT_MS)) {
+                                if (forward) -it / 20 else it / 20
+                            })
+                },
+                label = "main_nav_transition"
+            ) { tabIdx ->
+                when (NavTab.entries[tabIdx]) {
+                    NavTab.HOME -> HomeScreen(
+                        state = state,
+                        onPrevMonth = viewModel::selectPreviousMonth,
+                        onNextMonth = viewModel::selectNextMonth,
+                        onOpenUncategorized = { showQuickSheet = true },
+                        onOpenLedger = { currentTab = NavTab.LEDGER.ordinal },
+                        onOpenInsights = { currentTab = NavTab.INSIGHTS.ordinal },
+                        onOpenPermissions = { currentTab = NavTab.SETTINGS.ordinal },
+                        onTransactionClick = {
+                            if (!it.isCategorized && !it.isIgnored) showQuickSheet = true
+                            else currentTab = NavTab.LEDGER.ordinal
+                        }
+                    )
+                    NavTab.LEDGER -> LedgerScreen(
+                        state = state,
+                        onAddManual = viewModel::addManualTransaction,
+                        onUpdateTransaction = viewModel::updateTransaction,
+                        onDeleteTransaction = viewModel::deleteTransaction
+                    )
+                    NavTab.INSIGHTS -> InsightsScreen(
+                        state = state,
+                        onPrevMonth = viewModel::selectPreviousMonth,
+                        onNextMonth = viewModel::selectNextMonth
+                    )
+                    NavTab.PLAN -> PlanScreen(
+                        state = state,
+                        onSaveBudget = viewModel::saveBudget,
+                        onDeleteBudget = viewModel::deleteBudget,
+                        onAddGoal = viewModel::addGoal,
+                        onContributeGoal = viewModel::contributeToGoal,
+                        onDeleteGoal = viewModel::deleteGoal,
+                        onAddBill = viewModel::addBill,
+                        onMarkBillPaid = viewModel::markBillPaid,
+                        onDeleteBill = viewModel::deleteBill
+                    )
+                    NavTab.SETTINGS -> MoreScreen(
+                        state = state,
+                        onRefreshPermissions = viewModel::refreshPermissions,
+                        onImportPastSms = viewModel::importPastBankSms,
+                        onSetTheme = viewModel::setThemeMode,
+                        onSetOverlayEnabled = viewModel::setOverlayEnabled,
+                        onSetPromptOnCredit = viewModel::setPromptOnCredit,
+                        onSetAppLockEnabled = viewModel::setAppLockEnabled,
+                        onAddSelfUpiId = viewModel::addSelfUpiId,
+                        onRemoveSelfUpiId = viewModel::removeSelfUpiId,
+                        onSaveAccount = viewModel::saveAccount,
+                        onDeleteAccount = viewModel::deleteAccount,
+                        onAddCategory = viewModel::addCategory,
+                        onDeleteCategory = viewModel::deleteCategory,
+                        onDeleteRule = viewModel::deleteMerchantRule,
+                        onShareCsv = viewModel::shareCsvExport,
+                        onShareBackup = viewModel::shareBackupJson,
+                        onRestoreBackup = viewModel::restoreBackupJson
+                    )
+                }
             }
         }
     }

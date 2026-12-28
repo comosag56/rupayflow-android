@@ -1,6 +1,15 @@
 package com.rupayflow.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,14 +20,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.PieChartOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,7 +41,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -56,11 +69,13 @@ import com.rupayflow.app.data.local.CategoryEntity
 import com.rupayflow.app.data.local.RecurringBillEntity
 import com.rupayflow.app.data.local.SavingsGoalEntity
 import com.rupayflow.app.domain.model.RecurringFrequency
-import com.rupayflow.app.domain.model.TransactionType
 import com.rupayflow.app.domain.parser.TransactionParser
 import com.rupayflow.app.ui.MainUiState
-import com.rupayflow.app.ui.components.EmptyStateCard
-import com.rupayflow.app.ui.components.RupayCard
+import com.rupayflow.app.ui.components.AnimatedProgressBar
+import com.rupayflow.app.ui.components.CategoryIcons
+import com.rupayflow.app.ui.components.EmptyStateBlock
+import com.rupayflow.app.ui.components.SurfaceGroup
+import com.rupayflow.app.ui.theme.RupayMotion
 import com.rupayflow.app.ui.theme.RupayTheme
 import com.rupayflow.app.util.CurrencyFormatter
 import com.rupayflow.app.util.DateFormatter
@@ -72,7 +87,7 @@ fun PlanScreen(
     state: MainUiState,
     onSaveBudget: (categoryId: Long?, monthKey: String, limitPaise: Long, threshold: Int) -> Unit,
     onDeleteBudget: (BudgetEntity) -> Unit,
-    onAddGoal: (name: String, emoji: String, targetPaise: Long, savedPaise: Long) -> Unit,
+    onAddGoal: (name: String, targetPaise: Long, savedPaise: Long) -> Unit,
     onContributeGoal: (SavingsGoalEntity, addPaise: Long) -> Unit,
     onDeleteGoal: (SavingsGoalEntity) -> Unit,
     onAddBill: (name: String, amountPaise: Long, categoryId: Long?, dayOfMonth: Int, freq: RecurringFrequency, merchantPattern: String) -> Unit,
@@ -100,9 +115,10 @@ fun PlanScreen(
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add item")
+                Icon(Icons.Rounded.Add, contentDescription = "Add")
             }
         }
     ) { innerPadding ->
@@ -111,9 +127,9 @@ fun PlanScreen(
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("Plan", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     val tabs = listOf("Budgets", "Goals", "Bills")
                     tabs.forEachIndexed { idx, label ->
@@ -128,26 +144,42 @@ fun PlanScreen(
                 }
             }
 
-            when (selectedTab) {
-                0 -> BudgetsTab(
-                    monthKey = monthKey,
-                    budgets = monthBudgets,
-                    categoryMap = state.categoryMap,
-                    monthTotalExpense = monthTotalExpense,
-                    monthExpensesByCat = monthExpensesByCat,
-                    onDelete = onDeleteBudget
-                )
-                1 -> GoalsTab(
-                    goals = state.savingsGoals,
-                    onContribute = onContributeGoal,
-                    onDelete = onDeleteGoal
-                )
-                else -> BillsTab(
-                    bills = state.recurringBills,
-                    categoryMap = state.categoryMap,
-                    onMarkPaid = onMarkBillPaid,
-                    onDelete = onDeleteBill
-                )
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (fadeIn(tween(220, easing = RupayMotion.EaseOutExpo)) +
+                        slideInHorizontally(tween(240, easing = RupayMotion.EaseOutExpo)) {
+                            if (forward) it / 8 else -it / 8
+                        }) togetherWith
+                        (fadeOut(tween(130)) +
+                            slideOutHorizontally(tween(150)) {
+                                if (forward) -it / 10 else it / 10
+                            })
+                },
+                label = "plan_tabs"
+            ) { tab ->
+                when (tab) {
+                    0 -> BudgetsTab(
+                        monthKey = monthKey,
+                        budgets = monthBudgets,
+                        categoryMap = state.categoryMap,
+                        monthTotalExpense = monthTotalExpense,
+                        monthExpensesByCat = monthExpensesByCat,
+                        onDelete = onDeleteBudget
+                    )
+                    1 -> GoalsTab(
+                        goals = state.savingsGoals,
+                        onContribute = onContributeGoal,
+                        onDelete = onDeleteGoal
+                    )
+                    else -> BillsTab(
+                        bills = state.recurringBills,
+                        categoryMap = state.categoryMap,
+                        onMarkPaid = onMarkBillPaid,
+                        onDelete = onDeleteBill
+                    )
+                }
             }
         }
     }
@@ -167,8 +199,8 @@ fun PlanScreen(
     if (showGoalDialog) {
         AddGoalDialog(
             onDismiss = { showGoalDialog = false },
-            onSave = { name, emoji, target, saved ->
-                onAddGoal(name, emoji, target, saved)
+            onSave = { name, target, saved ->
+                onAddGoal(name, target, saved)
                 showGoalDialog = false
             }
         )
@@ -197,16 +229,18 @@ private fun BudgetsTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (budgets.isEmpty()) {
             item {
-                EmptyStateCard(
-                    emoji = "📊",
-                    title = "No budgets for ${DateFormatter.formatMonth(YearMonth.parse(monthKey))}",
-                    subtitle = "Tap + to set an overall monthly limit or per-category budgets with 80%/100% alerts."
-                )
+                SurfaceGroup {
+                    EmptyStateBlock(
+                        icon = Icons.Rounded.PieChartOutline,
+                        title = "No budgets for ${DateFormatter.formatMonth(YearMonth.parse(monthKey))}",
+                        subtitle = "Tap + to set a monthly limit or category cap with alerts."
+                    )
+                }
             }
         } else {
             items(budgets, key = { it.id }) { budget ->
@@ -217,56 +251,65 @@ private fun BudgetsTab(
                 val barColor = when {
                     pct >= 100 -> RupayTheme.extra.expense
                     pct >= budget.alertThresholdPercent -> RupayTheme.extra.warning
-                    else -> RupayTheme.extra.income
+                    else -> MaterialTheme.colorScheme.primary
                 }
 
-                RupayCard {
+                SurfaceGroup {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = if (cat == null) "🎯 Overall Monthly Budget" else "${cat.iconEmoji} ${cat.name}",
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(barColor.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (cat == null) Icons.Rounded.PieChartOutline else CategoryIcons.forCategory(cat),
+                                        contentDescription = null,
+                                        tint = barColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = cat?.name ?: "Monthly total",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
                             IconButton(onClick = { onDelete(budget) }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete budget", tint = RupayTheme.extra.subtleText)
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = RupayTheme.extra.tertiaryText)
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${CurrencyFormatter.formatInr(spent)} / ${CurrencyFormatter.formatInr(budget.limitPaise)}",
+                                text = "${CurrencyFormatter.formatInr(spent)} of ${CurrencyFormatter.formatInr(budget.limitPaise)}",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = "$pct%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = barColor,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { ratio.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(6.dp)),
-                            color = barColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            strokeCap = StrokeCap.Round
-                        )
+                        AnimatedProgressBar(progress = ratio, color = barColor, height = 7.dp)
                         Spacer(Modifier.height(6.dp))
                         val remaining = budget.limitPaise - spent
                         Text(
-                            text = if (remaining >= 0) "${CurrencyFormatter.formatInr(remaining)} left · Alert at ${budget.alertThresholdPercent}%"
-                            else "${CurrencyFormatter.formatInr(-remaining)} over budget",
+                            text = if (remaining >= 0) "${CurrencyFormatter.formatInr(remaining)} left · alerts at ${budget.alertThresholdPercent}%"
+                            else "${CurrencyFormatter.formatInr(-remaining)} over limit",
                             style = MaterialTheme.typography.labelSmall,
                             color = RupayTheme.extra.subtleText
                         )
@@ -285,31 +328,34 @@ private fun GoalsTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (goals.isEmpty()) {
             item {
-                EmptyStateCard(
-                    emoji = "🎯",
-                    title = "No savings goals yet",
-                    subtitle = "Tap + to track an emergency fund, gadget, or trip goal."
-                )
+                SurfaceGroup {
+                    EmptyStateBlock(
+                        icon = Icons.Rounded.Flag,
+                        title = "No savings goals yet",
+                        subtitle = "Tap + to track an emergency fund, trip, or big purchase."
+                    )
+                }
             }
         } else {
             items(goals, key = { it.id }) { goal ->
                 val ratio = if (goal.targetPaise > 0L) goal.savedPaise.toFloat() / goal.targetPaise.toFloat() else 0f
                 val pct = (ratio * 100).toInt().coerceAtMost(100)
-                RupayCard {
+                val accent = Color(goal.colorHex)
+                SurfaceGroup {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${goal.iconEmoji} ${goal.name}", style = MaterialTheme.typography.titleMedium)
+                            Text(goal.name, style = MaterialTheme.typography.titleMedium)
                             IconButton(onClick = { onDelete(goal) }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete goal", tint = RupayTheme.extra.subtleText)
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = RupayTheme.extra.tertiaryText)
                             }
                         }
                         Row(
@@ -317,33 +363,24 @@ private fun GoalsTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${CurrencyFormatter.formatInr(goal.savedPaise)} saved of ${CurrencyFormatter.formatInr(goal.targetPaise)}",
+                                text = "${CurrencyFormatter.formatInr(goal.savedPaise)} of ${CurrencyFormatter.formatInr(goal.targetPaise)}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = RupayTheme.extra.subtleText
                             )
                             Text(
                                 text = "$pct%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                color = RupayTheme.extra.income,
-                                fontWeight = FontWeight.Bold
+                                color = accent,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { ratio.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(6.dp)),
-                            color = RupayTheme.extra.income,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            strokeCap = StrokeCap.Round
-                        )
-                        Spacer(Modifier.height(10.dp))
+                        AnimatedProgressBar(progress = ratio, color = accent, height = 7.dp)
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onContribute(goal, 50_000L) }) { Text("+ ₹500") }
-                            OutlinedButton(onClick = { onContribute(goal, 100_000L) }) { Text("+ ₹1,000") }
-                            OutlinedButton(onClick = { onContribute(goal, 500_000L) }) { Text("+ ₹5,000") }
+                            OutlinedButton(onClick = { onContribute(goal, 50_000L) }, shape = RoundedCornerShape(10.dp)) { Text("+ ₹500") }
+                            OutlinedButton(onClick = { onContribute(goal, 100_000L) }, shape = RoundedCornerShape(10.dp)) { Text("+ ₹1,000") }
+                            OutlinedButton(onClick = { onContribute(goal, 500_000L) }, shape = RoundedCornerShape(10.dp)) { Text("+ ₹5,000") }
                         }
                     }
                 }
@@ -361,32 +398,47 @@ private fun BillsTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (bills.isEmpty()) {
             item {
-                EmptyStateCard(
-                    emoji = "🔁",
-                    title = "No recurring bills yet",
-                    subtitle = "Tap + to add rent, SIPs, EMIs, or subscriptions. Incoming UPI payments auto-match them."
-                )
+                SurfaceGroup {
+                    EmptyStateBlock(
+                        icon = Icons.Rounded.CalendarMonth,
+                        title = "No recurring bills yet",
+                        subtitle = "Add rent, SIPs, EMIs, or subscriptions so matching payments track automatically."
+                    )
+                }
             }
         } else {
             items(bills, key = { it.id }) { bill ->
                 val cat = bill.categoryId?.let { categoryMap[it] }
-                RupayCard {
+                val accent = cat?.let { Color(it.colorHex) } ?: MaterialTheme.colorScheme.primary
+                SurfaceGroup {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${cat?.iconEmoji ?: "📅"} ${bill.name}",
-                                style = MaterialTheme.typography.titleSmall
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = CategoryIcons.forCategory(cat),
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(18.dp)
                             )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(bill.name, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 text = "${CurrencyFormatter.formatInr(bill.amountPaise)} · ${bill.frequency.name.lowercase().replaceFirstChar { it.uppercase() }} on day ${bill.dayOfMonth}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -394,7 +446,7 @@ private fun BillsTab(
                             )
                             bill.lastPaidTimestamp?.let {
                                 Text(
-                                    text = "Last paid: ${DateFormatter.formatDayHeader(it)}",
+                                    text = "Last paid ${DateFormatter.formatDayHeader(it)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = RupayTheme.extra.income
                                 )
@@ -404,7 +456,7 @@ private fun BillsTab(
                             Icon(Icons.Rounded.CheckCircle, contentDescription = "Mark paid", tint = RupayTheme.extra.income)
                         }
                         IconButton(onClick = { onDelete(bill) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete bill", tint = RupayTheme.extra.subtleText)
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = RupayTheme.extra.tertiaryText)
                         }
                     }
                 }
@@ -427,28 +479,28 @@ private fun AddBudgetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Budget ($monthKey)") },
+        title = { Text("Set budget ($monthKey)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Scope", style = MaterialTheme.typography.labelMedium)
+                Text("Applies to", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = selectedCatId == null,
                         onClick = { selectedCatId = null },
-                        label = { Text("Overall") }
+                        label = { Text("Monthly total") }
                     )
                     categories.take(8).forEach { cat ->
                         FilterChip(
                             selected = selectedCatId == cat.id,
                             onClick = { selectedCatId = cat.id },
-                            label = { Text("${cat.iconEmoji} ${cat.name.substringBefore(" &")}") }
+                            label = { Text(cat.name.substringBefore(" &")) }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Monthly Limit (₹)") },
+                    label = { Text("Limit (₹)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     singleLine = true
@@ -456,7 +508,7 @@ private fun AddBudgetDialog(
                 OutlinedTextField(
                     value = thresholdText,
                     onValueChange = { thresholdText = it },
-                    label = { Text("Alert threshold (%)") },
+                    label = { Text("Alert at (%)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     singleLine = true
@@ -481,35 +533,24 @@ private fun AddBudgetDialog(
 @Composable
 private fun AddGoalDialog(
     onDismiss: () -> Unit,
-    onSave: (name: String, emoji: String, targetPaise: Long, savedPaise: Long) -> Unit
+    onSave: (name: String, targetPaise: Long, savedPaise: Long) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var emoji by remember { mutableStateOf("🎯") }
     var target by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf("0") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Savings Goal") },
+        title = { Text("New savings goal") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = emoji,
-                        onValueChange = { emoji = it.take(2) },
-                        label = { Text("Icon") },
-                        modifier = Modifier.weight(0.35f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Goal name") },
-                        modifier = Modifier.weight(0.65f),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
-                        singleLine = true
-                    )
-                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Goal name") },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
+                    singleLine = true
+                )
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it },
@@ -521,7 +562,7 @@ private fun AddGoalDialog(
                 OutlinedTextField(
                     value = saved,
                     onValueChange = { saved = it },
-                    label = { Text("Already saved (₹)") },
+                    label = { Text("Saved so far (₹)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     singleLine = true
@@ -532,7 +573,7 @@ private fun AddGoalDialog(
             val t = TransactionParser.parseRupeesToPaise(target)
             val s = TransactionParser.parseRupeesToPaise(saved) ?: 0L
             Button(
-                onClick = { if (t != null && t > 0L) onSave(name, emoji, t, s) },
+                onClick = { if (t != null && t > 0L) onSave(name, t, s) },
                 enabled = name.isNotBlank() && t != null && t > 0L
             ) { Text("Create") }
         },
@@ -556,13 +597,13 @@ private fun AddBillDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Recurring Bill") },
+        title = { Text("Add recurring bill") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Bill name (e.g., Netflix, Rent)") },
+                    label = { Text("Name") },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     singleLine = true
                 )
@@ -578,17 +619,17 @@ private fun AddBillDialog(
                     OutlinedTextField(
                         value = day,
                         onValueChange = { day = it },
-                        label = { Text("Due day") },
+                        label = { Text("Day") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(0.6f),
+                        modifier = Modifier.weight(0.55f),
                         singleLine = true
                     )
                 }
                 OutlinedTextField(
                     value = pattern,
                     onValueChange = { pattern = it },
-                    label = { Text("Auto-match merchant keyword") },
-                    placeholder = { Text("e.g., netflix") },
+                    label = { Text("Merchant keyword (optional)") },
+                    placeholder = { Text("netflix") },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     singleLine = true
                 )
@@ -606,7 +647,7 @@ private fun AddBillDialog(
                         FilterChip(
                             selected = selectedCatId == cat.id,
                             onClick = { selectedCatId = cat.id },
-                            label = { Text(cat.iconEmoji) }
+                            label = { Text(cat.name.substringBefore(" &")) }
                         )
                     }
                 }

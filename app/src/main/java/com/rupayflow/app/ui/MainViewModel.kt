@@ -13,10 +13,8 @@ import com.rupayflow.app.data.local.MerchantRuleEntity
 import com.rupayflow.app.data.local.RecurringBillEntity
 import com.rupayflow.app.data.local.SavingsGoalEntity
 import com.rupayflow.app.data.local.TransactionEntity
-import com.rupayflow.app.data.parser.RulesLoader
 import com.rupayflow.app.data.preferences.UserPrefsState
 import com.rupayflow.app.data.repository.BackfillSummary
-import com.rupayflow.app.detection.TransactionIngestCoordinator
 import com.rupayflow.app.domain.logic.AnalyticsCalculator
 import com.rupayflow.app.domain.logic.AnalyticsTxn
 import com.rupayflow.app.domain.logic.InsightsSummary
@@ -36,7 +34,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.YearMonth
-import kotlin.random.Random
 
 data class MainUiState(
     val selectedMonth: YearMonth = YearMonth.now(),
@@ -179,7 +176,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Transactions
     fun addManualTransaction(
         amountPaise: Long,
         type: TransactionType,
@@ -195,16 +191,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 type = type,
                 categoryId = categoryId,
                 accountId = accountId,
-                merchant = merchant.trim().ifBlank { "Manual Entry" },
+                merchant = merchant.trim().ifBlank { "Manual entry" },
                 note = note.trim(),
                 tags = tags.trim(),
                 timestamp = System.currentTimeMillis(),
                 isCategorized = categoryId != null || type == TransactionType.SELF_TRANSFER,
                 sourceType = TransactionSource.MANUAL,
-                sourceApp = "Manual"
+                sourceApp = "Cash & Manual"
             )
         )
-        statusBanner.value = "Transaction added"
+        statusBanner.value = "Saved"
     }
 
     fun updateTransaction(entity: TransactionEntity, saveMerchantRule: Boolean = false, autoSaveRule: Boolean = false) =
@@ -223,7 +219,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
-            statusBanner.value = "Transaction updated"
+            statusBanner.value = "Changes saved"
         }
 
     fun categorizeQuick(txnId: Long, categoryId: Long, note: String, saveRule: Boolean, autoSave: Boolean) =
@@ -241,34 +237,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTransaction(entity: TransactionEntity) = viewModelScope.launch {
         repo.deleteTransaction(entity)
-        statusBanner.value = "Transaction deleted"
+        statusBanner.value = "Deleted"
     }
 
-    // Categories
-    fun addCategory(name: String, emoji: String, colorHex: Long, type: CategoryType) = viewModelScope.launch {
+    fun addCategory(name: String, colorHex: Long, type: CategoryType) = viewModelScope.launch {
         if (name.isBlank()) return@launch
         repo.saveCategory(
             CategoryEntity(
                 name = name.trim(),
-                iconEmoji = emoji.trim().ifBlank { "🏷️" },
+                iconEmoji = name.trim().take(1).uppercase(),
                 colorHex = colorHex,
                 type = type,
                 isDefault = false,
                 sortOrder = 50
             )
         )
-        statusBanner.value = "Category \"$name\" added"
+        statusBanner.value = "Added $name"
     }
 
     fun deleteCategory(entity: CategoryEntity) = viewModelScope.launch {
         repo.deleteCategory(entity)
     }
 
-    // Accounts
     fun saveAccount(name: String, bankName: String, last4: String?, type: AccountType, openingBalancePaise: Long) =
         viewModelScope.launch {
             if (name.isBlank()) return@launch
-            val palette = listOf(0xFF10B981, 0xFF38BDF8, 0xFFA855F7, 0xFFF59E0B, 0xFFEC4899)
+            val palette = listOf(0xFF6B8AFF, 0xFF34C38F, 0xFFF26B6B, 0xFFE8AE4C, 0xFF9E7BFF)
             repo.saveAccount(
                 AccountEntity(
                     name = name.trim(),
@@ -279,36 +273,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     colorHex = palette[(name.hashCode() and 0x7FFFFFFF) % palette.size]
                 )
             )
-            statusBanner.value = "Account saved"
+            statusBanner.value = "Account added"
         }
-
-    fun updateAccountOpeningBalance(account: AccountEntity, newBalancePaise: Long) = viewModelScope.launch {
-        repo.saveAccount(account.copy(openingBalancePaise = newBalancePaise))
-    }
 
     fun deleteAccount(account: AccountEntity) = viewModelScope.launch {
         repo.deleteAccount(account)
-    }
-
-    // Merchant rules
-    fun saveMerchantRule(pattern: String, categoryId: Long, autoSave: Boolean) = viewModelScope.launch {
-        if (pattern.isBlank()) return@launch
-        repo.saveMerchantRule(
-            MerchantRuleEntity(
-                merchantPattern = pattern.trim(),
-                categoryId = categoryId,
-                autoSave = autoSave,
-                updatedAt = System.currentTimeMillis()
-            )
-        )
-        statusBanner.value = "Rule saved for \"$pattern\""
     }
 
     fun deleteMerchantRule(rule: MerchantRuleEntity) = viewModelScope.launch {
         repo.deleteMerchantRule(rule)
     }
 
-    // Budgets
     fun saveBudget(categoryId: Long?, monthKey: String, limitPaise: Long, alertThreshold: Int = 80) =
         viewModelScope.launch {
             val existing = uiState.value.budgets.firstOrNull {
@@ -329,15 +304,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repo.deleteBudget(budget)
     }
 
-    // Goals
-    fun addGoal(name: String, emoji: String, targetPaise: Long, savedPaise: Long) = viewModelScope.launch {
+    fun addGoal(name: String, targetPaise: Long, savedPaise: Long) = viewModelScope.launch {
         if (name.isBlank() || targetPaise <= 0L) return@launch
         repo.saveGoal(
             SavingsGoalEntity(
                 name = name.trim(),
-                iconEmoji = emoji.ifBlank { "🎯" },
+                iconEmoji = "",
                 targetPaise = targetPaise,
-                savedPaise = savedPaise
+                savedPaise = savedPaise,
+                colorHex = 0xFF34C38F
             )
         )
         statusBanner.value = "Goal created"
@@ -351,7 +326,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repo.deleteGoal(goal)
     }
 
-    // Recurring bills
     fun addBill(name: String, amountPaise: Long, categoryId: Long?, dayOfMonth: Int, frequency: RecurringFrequency, merchantPattern: String) =
         viewModelScope.launch {
             if (name.isBlank() || amountPaise <= 0L) return@launch
@@ -365,7 +339,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     merchantPattern = merchantPattern.trim()
                 )
             )
-            statusBanner.value = "Recurring bill added"
+            statusBanner.value = "Bill added"
         }
 
     fun markBillPaid(bill: RecurringBillEntity) = viewModelScope.launch {
@@ -377,91 +351,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repo.deleteBill(bill)
     }
 
-    // Preferences
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { repo.prefs.setThemeMode(mode) }
     fun setOverlayEnabled(enabled: Boolean) = viewModelScope.launch { repo.prefs.setOverlayEnabled(enabled) }
     fun setPromptOnCredit(enabled: Boolean) = viewModelScope.launch { repo.prefs.setPromptOnCredit(enabled) }
     fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { repo.prefs.setAppLockEnabled(enabled) }
     fun addSelfUpiId(upiId: String) = viewModelScope.launch {
         repo.prefs.addSelfUpiId(upiId)
-        statusBanner.value = "Self UPI ID added"
+        statusBanner.value = "UPI ID added"
     }
     fun removeSelfUpiId(upiId: String) = viewModelScope.launch { repo.prefs.removeSelfUpiId(upiId) }
 
-    // Tools: Simulator, Backfill, Export/Restore, Parser rules override
-    fun simulateUpiPayment() = viewModelScope.launch {
-        val samples = listOf(
-            Triple("VM-HDFCBK", "Sent Rs.249.00 from HDFC Bank A/c XX4821 to SWIGGY on 25/12/26. UPI Ref %UTR%.", "Swiggy"),
-            Triple("AD-SBIUPI", "Dear UPI user A/c X9104 debited by 180.00 on date 25Dec26 trf to CHAI POINT Refno %UTR%.", "Chai Point"),
-            Triple("VK-ICICIT", "ICICI Bank Acct XX1122 debited for Rs 540.00 on 25-Dec-26; UBER INDIA credited. UPI:%UTR%.", "Uber"),
-            Triple("JX-AXISBK", "INR 1299.00 debited from A/c no. XX7733 on 25-12-26. Info: UPI/P2M/%UTR%/ZEPTO. Avl bal Rs 18420.", "Zepto")
-        )
-        val pick = samples[Random.nextInt(samples.size)]
-        val utr = (100000000000L + Random.nextLong(899999999999L)).toString()
-        val body = pick.second.replace("%UTR%", utr)
-        val parsed = RulesLoader.getParser(app).parseSms(pick.first, body, System.currentTimeMillis())
-        if (parsed != null) {
-            TransactionIngestCoordinator.handleParsed(app, parsed, forceOverlayForTest = true)
-            statusBanner.value = "Simulated payment: ${pick.third} (UTR $utr)"
-        } else {
-            statusBanner.value = "Parser did not match sample SMS"
-        }
-    }
-
-    fun runSmsBackfill(days: Int) = viewModelScope.launch {
+    fun importPastBankSms(days: Int) = viewModelScope.launch {
         isBusy.value = true
         val summary: BackfillSummary = runCatching {
             repo.backfillSmsHistory(days)
         }.getOrElse {
             isBusy.value = false
-            statusBanner.value = "SMS backfill failed: ${it.message}"
+            statusBanner.value = "Could not read SMS messages"
             return@launch
         }
         isBusy.value = false
-        statusBanner.value = "Scanned ${summary.scanned} SMS · Imported ${summary.imported} · Skipped ${summary.duplicatesSkipped} duplicates"
+        statusBanner.value = if (summary.imported == 0) {
+            "No new payments found in the last $days days"
+        } else {
+            "Imported ${summary.imported} payment${if (summary.imported == 1) "" else "s"}"
+        }
     }
 
     fun shareCsvExport() = viewModelScope.launch {
         runCatching {
             val file = repo.exportCsvFile()
-            shareFile(file, "text/csv", "Export RupayFlow CSV")
+            shareFile(file, "text/csv", "Export CSV")
         }.onFailure {
-            statusBanner.value = "CSV export failed: ${it.message}"
+            statusBanner.value = "Export failed"
         }
     }
 
     fun shareBackupJson() = viewModelScope.launch {
         runCatching {
             val file = repo.exportBackupJsonFile()
-            shareFile(file, "application/json", "Backup RupayFlow JSON")
+            shareFile(file, "application/json", "Save backup")
         }.onFailure {
-            statusBanner.value = "Backup failed: ${it.message}"
+            statusBanner.value = "Backup failed"
         }
     }
 
     fun restoreBackupJson(rawJson: String) = viewModelScope.launch {
         val result = repo.restoreFromBackupJson(rawJson)
         statusBanner.value = result.fold(
-            onSuccess = { count -> "Restored $count transactions from backup" },
-            onFailure = { err -> "Invalid backup JSON: ${err.message}" }
+            onSuccess = { count -> "Restored $count transactions" },
+            onFailure = { "Backup file couldn't be read" }
         )
     }
-
-    fun saveCustomParserRules(rawJson: String) = viewModelScope.launch {
-        val result = RulesLoader.saveOverrideJson(app, rawJson)
-        statusBanner.value = result.fold(
-            onSuccess = { count -> "Loaded custom parser rules ($count templates)" },
-            onFailure = { err -> "Invalid rules JSON: ${err.message}" }
-        )
-    }
-
-    fun resetParserRules() {
-        RulesLoader.clearOverride(app)
-        statusBanner.value = "Reset to bundled parser_rules.json"
-    }
-
-    fun readActiveParserRulesJson(): String = RulesLoader.readActiveRulesJson(app)
-    fun hasCustomParserRules(): Boolean = RulesLoader.hasOverride(app)
 
     private fun shareFile(file: java.io.File, mimeType: String, chooserTitle: String) {
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)

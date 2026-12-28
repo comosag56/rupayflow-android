@@ -3,16 +3,16 @@
 RupayFlow automatically detects your UPI payments via **bank SMS** and **payment app notifications** (GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED), pops up a **floating category picker overlay** right over whatever app you're using, and tracks everything in a private, offline-first money manager.
 
 ## Features
-- **Dual-Engine UPI Detection:** `SmsReceiver` + `UpiNotificationListener` powered by data-driven regex rules in `app/src/main/assets/parser_rules.json` (editable right inside the app without rebuilding).
-- **Floating Popup Overlay:** Android 14+ compliant `specialUse` Foreground Service (`OverlayPromptService`) with 1-tap category chips, note input, merchant auto-rules, Transfer/Ignore/Later, and interactive notification fallback.
-- **Smart Deduplication:** Exact UTR match always merges; fuzzy match (±120s) **only** merges across different sources (`SMS` ↔ `NOTIFICATION`) so back-to-back ₹20 payments never collapse into one.
-- **Self-Transfer Detection:** Matches your configured `Self UPI IDs`, tracked account last 4 digits, and ±5 min paired `DEBIT`/`CREDIT` transfers across different accounts.
-- **Full Money Manager (5 Tabs):**
-  - **Home:** Net Cash Flow, Budget progress, Uncategorized queue banner, daily spending trend, top categories, recent activity.
-  - **Ledger:** Search, type/status filters, date-grouped daily totals, manual entry (`+`), edit/delete, tags & notes.
-  - **Insights:** Category Donut chart, 6-month Income vs Expense bars, daily spend rhythm, top merchants, MoM stats.
-  - **Plan:** Overall & per-category **Budgets** (with 80%/100% alerts), **Savings Goals**, and **Recurring Bills**.
-  - **More:** Guided Permission Setup Wizard (including Android 13+ Restricted Settings), **Simulate UPI Payment**, **Historical SMS Backfill** (30/90/365 days), Accounts & Wallets, Self UPI IDs, Categories & Merchant Rules, `parser_rules.json` override editor, **CSV Export & JSON Backup/Restore**, **Biometric/PIN App Lock**, and Dark/Light/System themes.
+- **Dual-Engine UPI Detection:** Bank SMS (`SmsReceiver`) + UPI/bank app notifications (`UpiNotificationListener` for GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, WhatsApp Pay, and bank apps). Strict currency-symbol and chat-message filtering prevents WhatsApp false positives like `"Sent 3 videos"`.
+- **Floating Popup Overlay:** Android 14+ compliant `specialUse` Foreground Service (`OverlayPromptService`) with swipe-to-dismiss gesture, category icon chips, note input, merchant auto-rules, Transfer/Hide/Later, and interactive notification fallback.
+- **Smart Deduplication:** Exact UTR match always merges; fuzzy match (±120s) **only** merges across different sources (`SMS` ↔ `NOTIFICATION`) so back-to-back ₹20 payments stay separate.
+- **Self-Transfer Detection:** Matches your configured UPI IDs, tracked account last 4 digits, and ±5 min paired `DEBIT`/`CREDIT` transfers across different accounts.
+- **Refined 5-Tab Money Manager (Graphite Dark & Warm Paper Light):**
+  - **Home:** Open net cash flow readout with rolling animated numbers, interactive Bézier spending curve with budget pace line & touch scrubbing, category strip, recent activity.
+  - **Ledger:** Search, pill filters, date-grouped daily totals, manual entry (`+`), edit/delete, tags & notes.
+  - **Insights:** Interactive tap-to-focus donut chart, 6-month Income vs Spent chart with net savings line overlay, daily spend bars with average reference line, top merchants.
+  - **Plan:** Overall & per-category **Budgets**, **Savings Goals**, and **Recurring Bills** with animated transitions and progress bars.
+  - **Settings:** Guided Permission Setup (including Android 13+ Allow restricted settings), **Import past bank SMS** (30/90/365 days), Accounts & Wallets, Your UPI IDs, Categories & Auto-tag rules, **CSV Export & Backup/Restore**, **App Lock**, and Dark/Light/System themes.
 
 ---
 
@@ -39,11 +39,11 @@ This repository includes `.github/workflows/build-apk.yml`, which automatically 
 
 ## First-Time Phone Setup (Android 13–15)
 
-Because RupayFlow is a sideloaded personal APK, follow **More → Permission Setup Wizard** in order:
+Because RupayFlow is a sideloaded personal APK, follow **Settings → Setup** in order:
 1. **Allow restricted settings (Android 13+):** Tap **Open App Info** → tap `⋮` (top right) → **Allow restricted settings**.
-2. Grant **SMS Read & Receive**.
-3. Enable **Notification Access** for *RupayFlow UPI Detector*.
-4. Enable **Display Over Other Apps** (for the floating popup).
+2. Grant **Bank SMS access**.
+3. Enable **Notification access** for *RupayFlow UPI Detector*.
+4. Enable **Display over other apps** (for the floating popup).
 5. Grant **Notifications** (for fallback prompts & budget alerts).
-6. Set **Battery** to **Unrestricted** so Android doesn't kill background detection.
-7. Tap **Simulate UPI Payment (Test Popup)** to verify the floating popup immediately!
+6. Set **Unrestricted battery** so Android doesn't kill background detection.
+7. Optionally tap **Import past bank SMS** (30 / 90 days / 1 year) to pull in recent history right away.

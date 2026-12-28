@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -62,7 +63,11 @@ fun QuickCategorizeSheet(
 
     val accent = if (current.type == TransactionType.CREDIT) RupayTheme.extra.income else RupayTheme.extra.expense
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -76,9 +81,9 @@ fun QuickCategorizeSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Tag Payment", style = MaterialTheme.typography.headlineSmall)
+                Text("Categorize payment", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    text = "${queue.size} remaining",
+                    text = "${queue.size} left",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -101,7 +106,7 @@ fun QuickCategorizeSheet(
                     text = CurrencyFormatter.formatInr(current.amountPaise),
                     style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                     color = accent,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
@@ -113,7 +118,8 @@ fun QuickCategorizeSheet(
                     FilterChip(
                         selected = selectedCatId == cat.id,
                         onClick = { selectedCatId = cat.id },
-                        label = { Text("${cat.iconEmoji} ${cat.name}") }
+                        label = { Text(cat.name) },
+                        shape = RoundedCornerShape(100.dp)
                     )
                 }
             }
@@ -123,6 +129,7 @@ fun QuickCategorizeSheet(
                 onValueChange = { note = it },
                 label = { Text("Note (optional)") },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -132,7 +139,7 @@ fun QuickCategorizeSheet(
                     saveRule = it
                     if (!it) autoSaveRule = false
                 })
-                Text("Remember rule for ${current.merchant.take(24)}", style = MaterialTheme.typography.bodySmall)
+                Text("Remember category for ${current.merchant.take(24)}", style = MaterialTheme.typography.bodySmall)
             }
             if (saveRule) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,6 +154,7 @@ fun QuickCategorizeSheet(
             ) {
                 OutlinedButton(
                     onClick = { onTransfer(current.id) },
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Transfer")
@@ -158,9 +166,10 @@ fun QuickCategorizeSheet(
                         }
                     },
                     enabled = selectedCatId != null,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.5f)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Save")
                 }
             }
 
@@ -169,10 +178,10 @@ fun QuickCategorizeSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 TextButton(onClick = { onIgnore(current.id) }) {
-                    Text("Ignore", color = RupayTheme.extra.subtleText)
+                    Text("Hide", color = RupayTheme.extra.subtleText)
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = RupayTheme.extra.subtleText)
+                    Text("Later", color = RupayTheme.extra.subtleText)
                 }
             }
             Spacer(Modifier.height(4.dp))

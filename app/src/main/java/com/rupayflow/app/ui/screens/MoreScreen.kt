@@ -25,16 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,8 +72,8 @@ import com.rupayflow.app.domain.model.CategoryType
 import com.rupayflow.app.domain.model.ThemeMode
 import com.rupayflow.app.domain.parser.TransactionParser
 import com.rupayflow.app.ui.MainUiState
-import com.rupayflow.app.ui.components.RupayCard
 import com.rupayflow.app.ui.components.SectionHeader
+import com.rupayflow.app.ui.components.SurfaceGroup
 import com.rupayflow.app.ui.theme.RupayTheme
 import com.rupayflow.app.util.CurrencyFormatter
 import com.rupayflow.app.util.PermissionUtils
@@ -85,8 +83,7 @@ import com.rupayflow.app.util.PermissionUtils
 fun MoreScreen(
     state: MainUiState,
     onRefreshPermissions: () -> Unit,
-    onSimulateUpi: () -> Unit,
-    onRunBackfill: (days: Int) -> Unit,
+    onImportPastSms: (days: Int) -> Unit,
     onSetTheme: (ThemeMode) -> Unit,
     onSetOverlayEnabled: (Boolean) -> Unit,
     onSetPromptOnCredit: (Boolean) -> Unit,
@@ -95,23 +92,18 @@ fun MoreScreen(
     onRemoveSelfUpiId: (String) -> Unit,
     onSaveAccount: (name: String, bankName: String, last4: String?, type: AccountType, openingBalancePaise: Long) -> Unit,
     onDeleteAccount: (AccountEntity) -> Unit,
-    onAddCategory: (name: String, emoji: String, colorHex: Long, type: CategoryType) -> Unit,
+    onAddCategory: (name: String, colorHex: Long, type: CategoryType) -> Unit,
     onDeleteCategory: (CategoryEntity) -> Unit,
     onDeleteRule: (MerchantRuleEntity) -> Unit,
     onShareCsv: () -> Unit,
     onShareBackup: () -> Unit,
-    onRestoreBackup: (String) -> Unit,
-    activeParserRulesJson: () -> String,
-    hasCustomRules: () -> Boolean,
-    onSaveCustomRules: (String) -> Unit,
-    onResetRules: () -> Unit
+    onRestoreBackup: (String) -> Unit
 ) {
     val context = LocalContext.current
 
     var showAccountDialog by remember { mutableStateOf(false) }
     var showCategoryDialog by remember { mutableStateOf(false) }
     var showSelfUpiDialog by remember { mutableStateOf(false) }
-    var showRulesEditor by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
 
     val smsPermLauncher = rememberLauncherForActivityResult(
@@ -124,279 +116,186 @@ fun MoreScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Column {
-                Text("More", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    text = "Setup, accounts, tools & backups",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = RupayTheme.extra.subtleText
-                )
-            }
+            Text("Settings", style = MaterialTheme.typography.headlineMedium)
         }
 
-        // 1. Permission Setup Wizard (with Android 13+ Restricted Settings first!)
+        // 1. Setup & Permissions
         item {
-            RupayCard {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SectionHeader(title = "Permission Setup Wizard")
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(RupayTheme.extra.warning.copy(alpha = 0.12f))
-                                .padding(12.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(title = "Setup")
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !state.permissions.notificationListenerGranted) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(RupayTheme.extra.warning.copy(alpha = 0.12f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = "Step 1 (Android 13+ sideloaded APK)",
+                                    text = "Unlock Notification Access on Android 13+",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = RupayTheme.extra.warning
                                 )
                                 Text(
-                                    text = "Open App Info → tap ⋮ (top right) → Allow restricted settings. Otherwise Android grays out Notification Access.",
+                                    text = "Open App Info, tap the three-dot menu at the top right, and select Allow restricted settings.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 OutlinedButton(
-                                    onClick = { context.startActivity(PermissionUtils.appInfoIntent(context)) }
+                                    onClick = { context.startActivity(PermissionUtils.appInfoIntent(context)) },
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Text("Open App Info")
                                 }
                             }
                         }
-                    }
 
-                    PermissionRow(
-                        title = "SMS Read & Receive",
-                        subtitle = "Auto-detect bank UPI debit/credit SMS & backfill",
-                        granted = state.permissions.smsReceiveGranted && state.permissions.smsReadGranted,
-                        onAction = {
-                            smsPermLauncher.launch(
-                                arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
-                            )
-                        }
-                    )
-                    PermissionRow(
-                        title = "Notification Access",
-                        subtitle = "Listen to GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED",
-                        granted = state.permissions.notificationListenerGranted,
-                        onAction = {
-                            context.startActivity(PermissionUtils.notificationListenerSettingsIntent())
-                        }
-                    )
-                    PermissionRow(
-                        title = "Display Over Other Apps",
-                        subtitle = "Required for the floating category popup",
-                        granted = state.permissions.overlayGranted,
-                        onAction = {
-                            context.startActivity(PermissionUtils.overlaySettingsIntent(context))
-                        }
-                    )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         PermissionRow(
-                            title = "Notifications",
-                            subtitle = "Fallback prompt & budget limit alerts",
-                            granted = state.permissions.postNotificationsGranted,
+                            title = "Bank SMS access",
+                            subtitle = "Detect payments from bank alerts",
+                            granted = state.permissions.smsReceiveGranted && state.permissions.smsReadGranted,
                             onAction = {
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        )
-                    }
-                    PermissionRow(
-                        title = "Unrestricted Battery",
-                        subtitle = "Prevents Android from killing background detection",
-                        granted = state.permissions.batteryUnrestricted,
-                        onAction = {
-                            context.startActivity(PermissionUtils.batteryOptimizationIntent(context))
-                        }
-                    )
-                }
-            }
-        }
-
-        // 2. Test Simulator & SMS Backfill
-        item {
-            RupayCard {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SectionHeader(title = "Detection Tools")
-                    Button(
-                        onClick = onSimulateUpi,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Simulate UPI Payment (Test Popup)")
-                    }
-                    HorizontalDivider(color = RupayTheme.extra.cardBorder)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Historical SMS Backfill", style = MaterialTheme.typography.titleSmall)
-                        if (state.isBusy) {
-                            Spacer(Modifier.width(10.dp))
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        }
-                    }
-                    Text(
-                        text = "Scan past SMS messages and import UPI payments with duplicate protection.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RupayTheme.extra.subtleText
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onRunBackfill(30) }, enabled = !state.isBusy, modifier = Modifier.weight(1f)) {
-                            Text("30 Days")
-                        }
-                        OutlinedButton(onClick = { onRunBackfill(90) }, enabled = !state.isBusy, modifier = Modifier.weight(1f)) {
-                            Text("90 Days")
-                        }
-                        OutlinedButton(onClick = { onRunBackfill(365) }, enabled = !state.isBusy, modifier = Modifier.weight(1f)) {
-                            Text("1 Year")
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Accounts & Wallets
-        item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = "Accounts & Wallets",
-                        actionText = "+ Add",
-                        onActionClick = { showAccountDialog = true }
-                    )
-                    state.accounts.forEach { acct ->
-                        val estBal = state.estimatedAccountBalance(acct)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(acct.colorHex))
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(acct.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = "${acct.type.name}${acct.last4Digits?.let { " · ••$it" } ?: ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = RupayTheme.extra.subtleText
+                                smsPermLauncher.launch(
+                                    arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
                                 )
                             }
-                            Text(
-                                text = CurrencyFormatter.formatInr(estBal),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (acct.type != AccountType.CASH) {
-                                IconButton(onClick = { onDeleteAccount(acct) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete account", modifier = Modifier.size(18.dp), tint = RupayTheme.extra.subtleText)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Self UPI IDs (for Self-Transfer detection)
-        item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = "Self UPI IDs",
-                        actionText = "+ Add",
-                        onActionClick = { showSelfUpiDialog = true }
-                    )
-                    Text(
-                        text = "Transfers to your own UPI IDs (or paired debit/credit across accounts within 5 min) auto-tag as Self Transfer so spending isn't inflated.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RupayTheme.extra.subtleText
-                    )
-                    if (state.prefs.selfUpiIds.isEmpty()) {
-                        Text(
-                            text = "No self UPI IDs configured yet.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = RupayTheme.extra.subtleText
                         )
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.prefs.selfUpiIds.forEach { upi ->
-                                FilterChip(
-                                    selected = true,
-                                    onClick = { onRemoveSelfUpiId(upi) },
-                                    label = { Text("$upi  ×") }
-                                )
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        PermissionRow(
+                            title = "Notification access",
+                            subtitle = "Read GPay, PhonePe, Paytm, BHIM & bank alerts",
+                            granted = state.permissions.notificationListenerGranted,
+                            onAction = {
+                                context.startActivity(PermissionUtils.notificationListenerSettingsIntent())
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Categories & Merchant Auto-Rules
-        item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionHeader(
-                        title = "Categories (${state.categories.size})",
-                        actionText = "+ Add",
-                        onActionClick = { showCategoryDialog = true }
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.categories.forEach { cat ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { if (!cat.isDefault) onDeleteCategory(cat) },
-                                label = {
-                                    Text(if (cat.isDefault) "${cat.iconEmoji} ${cat.name}" else "${cat.iconEmoji} ${cat.name} ×")
+                        )
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        PermissionRow(
+                            title = "Display over other apps",
+                            subtitle = "Show the quick category popup after payment",
+                            granted = state.permissions.overlayGranted,
+                            onAction = {
+                                context.startActivity(PermissionUtils.overlaySettingsIntent(context))
+                            }
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            HorizontalDivider(color = RupayTheme.extra.hairline)
+                            PermissionRow(
+                                title = "Notifications",
+                                subtitle = "Reminders and budget limit alerts",
+                                granted = state.permissions.postNotificationsGranted,
+                                onAction = {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             )
                         }
-                    }
-                    HorizontalDivider(color = RupayTheme.extra.cardBorder)
-                    Text("Merchant Auto-Rules (${state.merchantRules.size})", style = MaterialTheme.typography.titleSmall)
-                    if (state.merchantRules.isEmpty()) {
-                        Text(
-                            text = "Check \"Remember\" in the popup to create auto-rules.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = RupayTheme.extra.subtleText
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        PermissionRow(
+                            title = "Unrestricted battery",
+                            subtitle = "Keep background detection reliable",
+                            granted = state.permissions.batteryUnrestricted,
+                            onAction = {
+                                context.startActivity(PermissionUtils.batteryOptimizationIntent(context))
+                            }
                         )
-                    } else {
-                        state.merchantRules.forEach { rule ->
-                            val cat = state.categoryMap[rule.categoryId]
+                    }
+                }
+            }
+        }
+
+        // 2. Accounts & Own UPI IDs
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
+                    title = "Accounts & wallets",
+                    actionText = "Add",
+                    onActionClick = { showAccountDialog = true }
+                )
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.accounts.forEachIndexed { idx, acct ->
+                            val estBal = state.estimatedAccountBalance(acct)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(acct.colorHex).copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AccountBalance,
+                                        contentDescription = null,
+                                        tint = Color(acct.colorHex),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(rule.merchantPattern, style = MaterialTheme.typography.bodyMedium)
+                                    Text(acct.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text(
-                                        text = "${cat?.iconEmoji ?: ""} ${cat?.name ?: "Category"} · ${if (rule.autoSave) "Silent auto-tag" else "Pre-select"}",
+                                        text = acct.last4Digits?.let { "Ending in $it" } ?: acct.type.name.lowercase().replaceFirstChar { c -> c.uppercase() },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = RupayTheme.extra.subtleText
                                     )
                                 }
-                                IconButton(onClick = { onDeleteRule(rule) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete rule", modifier = Modifier.size(18.dp), tint = RupayTheme.extra.subtleText)
+                                Text(
+                                    text = CurrencyFormatter.formatInr(estBal),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (acct.type != AccountType.CASH) {
+                                    IconButton(onClick = { onDeleteAccount(acct) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = RupayTheme.extra.tertiaryText)
+                                    }
+                                }
+                            }
+                            if (idx < state.accounts.lastIndex) {
+                                HorizontalDivider(color = RupayTheme.extra.hairline)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Your own UPI IDs (self-transfers)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
+                    title = "Your UPI IDs",
+                    actionText = "Add",
+                    onActionClick = { showSelfUpiDialog = true }
+                )
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Transfers to your own UPI IDs won't count as spending.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = RupayTheme.extra.subtleText
+                        )
+                        if (state.prefs.selfUpiIds.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                state.prefs.selfUpiIds.forEach { upi ->
+                                    FilterChip(
+                                        selected = true,
+                                        onClick = { onRemoveSelfUpiId(upi) },
+                                        label = { Text("$upi  ×") },
+                                        shape = RoundedCornerShape(100.dp)
+                                    )
                                 }
                             }
                         }
@@ -405,68 +304,141 @@ fun MoreScreen(
             }
         }
 
-        // 6. Parser Rules, Export, Backup & Preferences
+        // 4. Categories & Auto-tag rules
         item {
-            RupayCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionHeader(title = "Preferences & Data")
-
-                    ToggleRow(
-                        title = "Floating Popup Overlay",
-                        subtitle = "Show floating card after UPI payments",
-                        checked = state.prefs.overlayEnabled,
-                        onCheckedChange = onSetOverlayEnabled
-                    )
-                    ToggleRow(
-                        title = "Prompt on Credits / Refunds",
-                        subtitle = "Pop up when money is received",
-                        checked = state.prefs.promptOnCredit,
-                        onCheckedChange = onSetPromptOnCredit
-                    )
-                    ToggleRow(
-                        title = "Biometric / PIN App Lock",
-                        subtitle = "Require unlock when opening RupayFlow",
-                        checked = state.prefs.appLockEnabled,
-                        onCheckedChange = onSetAppLockEnabled,
-                        leadingIcon = Icons.Rounded.Lock
-                    )
-
-                    Text("Theme", style = MaterialTheme.typography.labelMedium, color = RupayTheme.extra.subtleText)
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        val modes = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "System")
-                        modes.forEachIndexed { idx, (mode, label) ->
-                            SegmentedButton(
-                                selected = state.prefs.themeMode == mode,
-                                onClick = { onSetTheme(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
-                            ) { Text(label) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
+                    title = "Categories",
+                    actionText = "Add",
+                    onActionClick = { showCategoryDialog = true }
+                )
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            state.categories.forEach { cat ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { if (!cat.isDefault) onDeleteCategory(cat) },
+                                    label = { Text(if (cat.isDefault) cat.name else "${cat.name}  ×") },
+                                    shape = RoundedCornerShape(100.dp)
+                                )
+                            }
+                        }
+                        if (state.merchantRules.isNotEmpty()) {
+                            HorizontalDivider(color = RupayTheme.extra.hairline)
+                            Text("Auto-tag rules", style = MaterialTheme.typography.titleSmall)
+                            state.merchantRules.forEach { rule ->
+                                val cat = state.categoryMap[rule.categoryId]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(rule.merchantPattern, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            text = "${cat?.name ?: "Category"} · ${if (rule.autoSave) "Auto-save" else "Suggested"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = RupayTheme.extra.subtleText
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteRule(rule) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = RupayTheme.extra.tertiaryText)
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+            }
+        }
 
-                    HorizontalDivider(color = RupayTheme.extra.cardBorder)
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onShareCsv, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("CSV Export")
-                        }
-                        OutlinedButton(onClick = onShareBackup, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("JSON Backup")
+        // 5. Preferences
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(title = "Preferences")
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ToggleRow(
+                            title = "Floating popup",
+                            subtitle = "Ask for category right after a payment",
+                            checked = state.prefs.overlayEnabled,
+                            onCheckedChange = onSetOverlayEnabled
+                        )
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        ToggleRow(
+                            title = "Prompt on money received",
+                            subtitle = "Also show popup for credits and refunds",
+                            checked = state.prefs.promptOnCredit,
+                            onCheckedChange = onSetPromptOnCredit
+                        )
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        ToggleRow(
+                            title = "App lock",
+                            subtitle = "Require fingerprint, face, or screen lock",
+                            checked = state.prefs.appLockEnabled,
+                            onCheckedChange = onSetAppLockEnabled,
+                            leadingIcon = Icons.Rounded.Lock
+                        )
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        Text("Appearance", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            val modes = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "System")
+                            modes.forEachIndexed { idx, (mode, label) ->
+                                SegmentedButton(
+                                    selected = state.prefs.themeMode == mode,
+                                    onClick = { onSetTheme(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
+                                ) { Text(label) }
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { showRestoreDialog = true }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Restore JSON")
+                }
+            }
+        }
+
+        // 6. Import & Backup (clean consumer wording)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(title = "Import & backup")
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Import past bank SMS", style = MaterialTheme.typography.titleSmall)
+                            if (state.isBusy) {
+                                Spacer(Modifier.width(10.dp))
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            }
                         }
-                        OutlinedButton(onClick = { showRulesEditor = true }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (hasCustomRules()) "Rules *" else "Parser Rules")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onImportPastSms(30) }, enabled = !state.isBusy, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                                Text("30 days")
+                            }
+                            OutlinedButton(onClick = { onImportPastSms(90) }, enabled = !state.isBusy, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                                Text("90 days")
+                            }
+                            OutlinedButton(onClick = { onImportPastSms(365) }, enabled = !state.isBusy, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                                Text("1 year")
+                            }
+                        }
+                        HorizontalDivider(color = RupayTheme.extra.hairline)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onShareCsv, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Export CSV")
+                            }
+                            OutlinedButton(onClick = onShareBackup, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Save backup")
+                            }
+                        }
+                        OutlinedButton(onClick = { showRestoreDialog = true }, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Restore from backup")
                         }
                     }
                 }
@@ -489,8 +461,8 @@ fun MoreScreen(
     if (showCategoryDialog) {
         AddCategoryDialog(
             onDismiss = { showCategoryDialog = false },
-            onSave = { name, emoji, color, type ->
-                onAddCategory(name, emoji, color, type)
+            onSave = { name, color, type ->
+                onAddCategory(name, color, type)
                 showCategoryDialog = false
             }
         )
@@ -500,12 +472,12 @@ fun MoreScreen(
         var upiText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSelfUpiDialog = false },
-            title = { Text("Add Self UPI ID") },
+            title = { Text("Add your UPI ID") },
             text = {
                 OutlinedTextField(
                     value = upiText,
                     onValueChange = { upiText = it },
-                    placeholder = { Text("yourname@okhdfcbank") },
+                    placeholder = { Text("name@okhdfcbank") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
                 )
@@ -527,14 +499,14 @@ fun MoreScreen(
         var jsonText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text("Restore Backup JSON") },
+            title = { Text("Restore backup") },
             text = {
                 OutlinedTextField(
                     value = jsonText,
                     onValueChange = { jsonText = it },
-                    placeholder = { Text("Paste rupayflow_backup.json contents…") },
-                    minLines = 6,
-                    maxLines = 10,
+                    placeholder = { Text("Paste backup file contents…") },
+                    minLines = 5,
+                    maxLines = 9,
                     textStyle = MaterialTheme.typography.bodySmall
                 )
             },
@@ -550,47 +522,6 @@ fun MoreScreen(
             dismissButton = { TextButton(onClick = { showRestoreDialog = false }) { Text("Cancel") } }
         )
     }
-
-    if (showRulesEditor) {
-        var rulesText by remember { mutableStateOf(activeParserRulesJson()) }
-        AlertDialog(
-            onDismissRequest = { showRulesEditor = false },
-            title = { Text("parser_rules.json") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Patch bank regex templates directly without rebuilding the app.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RupayTheme.extra.subtleText
-                    )
-                    OutlinedTextField(
-                        value = rulesText,
-                        onValueChange = { rulesText = it },
-                        minLines = 8,
-                        maxLines = 14,
-                        textStyle = MaterialTheme.typography.labelSmall
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    onSaveCustomRules(rulesText)
-                    showRulesEditor = false
-                }) { Text("Save Override") }
-            },
-            dismissButton = {
-                Row {
-                    if (hasCustomRules()) {
-                        TextButton(onClick = {
-                            onResetRules()
-                            showRulesEditor = false
-                        }) { Text("Reset") }
-                    }
-                    TextButton(onClick = { showRulesEditor = false }) { Text("Close") }
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -603,23 +534,23 @@ private fun PermissionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onAction)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
             contentDescription = null,
-            tint = if (granted) RupayTheme.extra.income else RupayTheme.extra.subtleText
+            tint = if (granted) RupayTheme.extra.income else RupayTheme.extra.tertiaryText,
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = RupayTheme.extra.subtleText)
         }
         Text(
-            text = if (granted) "OK" else "Grant",
+            text = if (granted) "On" else "Allow",
             style = MaterialTheme.typography.labelMedium,
             color = if (granted) RupayTheme.extra.income else MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold
@@ -640,7 +571,7 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
         }
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
@@ -665,10 +596,10 @@ private fun AddAccountDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Account / Wallet") },
+        title = { Text("Add account") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Account name") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
                 OutlinedTextField(value = bank, onValueChange = { bank = it }, label = { Text("Bank (optional)") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -690,7 +621,11 @@ private fun AddAccountDialog(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AccountType.entries.forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.name) })
+                        FilterChip(
+                            selected = type == t,
+                            onClick = { type = t },
+                            label = { Text(t.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        )
                     }
                 }
             }
@@ -712,29 +647,29 @@ private fun AddAccountDialog(
 @Composable
 private fun AddCategoryDialog(
     onDismiss: () -> Unit,
-    onSave: (name: String, emoji: String, colorHex: Long, type: CategoryType) -> Unit
+    onSave: (name: String, colorHex: Long, type: CategoryType) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var emoji by remember { mutableStateOf("☕") }
     var type by remember { mutableStateOf(CategoryType.EXPENSE) }
-    val palette = listOf(0xFF10B981, 0xFF38BDF8, 0xFFF97316, 0xFFA855F7, 0xFFEC4899, 0xFFEAB308, 0xFF14B8A6)
+    val palette = listOf(0xFF6B8AFF, 0xFF34C38F, 0xFFE87E4D, 0xFF9E7BFF, 0xFFD96B98, 0xFFE8AE4C, 0xFF3AB5AD)
     var colorHex by remember { mutableStateOf(palette.first()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Category") },
+        title = { Text("New category") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(2) }, label = { Text("Emoji") }, modifier = Modifier.weight(0.35f), singleLine = true)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.weight(0.65f), singleLine = true)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Category name") }, singleLine = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CategoryType.entries.forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.name) })
+                        FilterChip(
+                            selected = type == t,
+                            onClick = { type = t },
+                            label = { Text(t.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     palette.forEach { hex ->
                         Box(
                             modifier = Modifier
@@ -749,7 +684,7 @@ private fun AddCategoryDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(name, emoji, colorHex, type) },
+                onClick = { onSave(name, colorHex, type) },
                 enabled = name.isNotBlank()
             ) { Text("Add") }
         },

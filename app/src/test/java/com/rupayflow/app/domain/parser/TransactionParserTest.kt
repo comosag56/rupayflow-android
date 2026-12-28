@@ -130,4 +130,100 @@ class TransactionParserTest {
             )
         )
     }
+
+    @Test
+    fun ignoresWhatsAppMediaAndChatFalsePositives() {
+        // The exact bug reported by user: friend sends 3 videos on WhatsApp
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Rohan",
+                text = "Sent 3 videos",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Priya",
+                text = "Sent 5 photos",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Mom",
+                text = "Received 2 messages",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        // Regular chat message mentioning rupees must NOT trigger a payment popup
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Flatmates Group",
+                text = "Bro I sent ₹500 for electricity bill yesterday",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.whatsapp",
+                title = "Rahul",
+                text = "Paid 2 weeks ago bro",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+    }
+
+    @Test
+    fun parsesGenuineWhatsAppPayNotifications() {
+        val paid = parser.parseNotification(
+            packageName = "com.whatsapp",
+            title = "WhatsApp Pay",
+            text = "You paid ₹250.00 to Chai Corner",
+            timestamp = 1_700_000_000_000L
+        )
+        assertNotNull(paid)
+        assertEquals(25_000L, paid!!.amountPaise)
+        assertEquals(TransactionType.DEBIT, paid.type)
+
+        val recv = parser.parseNotification(
+            packageName = "com.whatsapp",
+            title = "WhatsApp",
+            text = "Rohan paid you ₹1,200 via WhatsApp Pay",
+            timestamp = 1_700_000_000_000L
+        )
+        assertNotNull(recv)
+        assertEquals(120_000L, recv!!.amountPaise)
+        assertEquals(TransactionType.CREDIT, recv.type)
+    }
+
+    @Test
+    fun ignoresCurrencyLessCountsAcrossAllAppsAndSms() {
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.phonepe.app",
+                title = "PhonePe",
+                text = "Sent 3 stickers in chat",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        assertNull(
+            parser.parseNotification(
+                packageName = "com.google.android.apps.nbu.paisa.user",
+                title = "Google Pay",
+                text = "Received 2 rewards from scratch card",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+        assertNull(
+            parser.parseSms(
+                sender = "VM-HDFCBK",
+                body = "You received 50 reward points credited to your account.",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+    }
 }

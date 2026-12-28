@@ -1,7 +1,7 @@
 package com.rupayflow.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -59,20 +61,21 @@ import com.rupayflow.app.data.local.TransactionEntity
 import com.rupayflow.app.domain.model.TransactionType
 import com.rupayflow.app.domain.parser.TransactionParser
 import com.rupayflow.app.ui.MainUiState
-import com.rupayflow.app.ui.components.EmptyStateCard
-import com.rupayflow.app.ui.components.RupayCard
+import com.rupayflow.app.ui.components.EmptyStateBlock
+import com.rupayflow.app.ui.components.SurfaceGroup
 import com.rupayflow.app.ui.components.TransactionRow
 import com.rupayflow.app.ui.theme.RupayTheme
 import com.rupayflow.app.util.CurrencyFormatter
 import com.rupayflow.app.util.DateFormatter
+import java.util.Locale
 
 private enum class LedgerFilter(val label: String) {
     ALL("All"),
-    DEBIT("Debit"),
-    CREDIT("Credit"),
-    TRANSFER("Transfer"),
-    UNCATEGORIZED("Uncategorized"),
-    IGNORED("Ignored")
+    DEBIT("Spent"),
+    CREDIT("Income"),
+    TRANSFER("Transfers"),
+    UNCATEGORIZED("Unsorted"),
+    IGNORED("Hidden")
 }
 
 @Composable
@@ -121,9 +124,10 @@ fun LedgerScreen(
             FloatingActionButton(
                 onClick = { showAddSheet = true },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp)
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add transaction")
+                Icon(Icons.Rounded.Add, contentDescription = "Add entry")
             }
         }
     ) { innerPadding ->
@@ -132,13 +136,13 @@ fun LedgerScreen(
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("Ledger", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search merchant, UPI ID, note, tag…") },
+                    placeholder = { Text("Search merchant, note, tag, or amount…") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -149,34 +153,43 @@ fun LedgerScreen(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = RupayTheme.extra.hairline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    ),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(LedgerFilter.entries) { filter ->
                         FilterChip(
                             selected = activeFilter == filter,
                             onClick = { activeFilter = filter },
-                            label = { Text(filter.label) }
+                            label = { Text(filter.label) },
+                            shape = RoundedCornerShape(100.dp)
                         )
                     }
                 }
             }
 
             if (grouped.isEmpty()) {
-                Box(modifier = Modifier.padding(16.dp)) {
-                    EmptyStateCard(
-                        emoji = "🧾",
-                        title = "No matching transactions",
-                        subtitle = "Try another filter or tap + to log a cash/card expense."
+                SurfaceGroup(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    EmptyStateBlock(
+                        icon = Icons.Rounded.ReceiptLong,
+                        title = "Nothing matches",
+                        subtitle = "Clear your filter or tap + to add a cash or card payment."
                     )
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .animateContentSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(grouped, key = { it.key.toString() }) { (_, dayTxns) ->
                         val dayNetDebit = dayTxns
@@ -186,8 +199,9 @@ fun LedgerScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = DateFormatter.formatDayHeader(dayTxns.first().timestamp),
@@ -197,27 +211,25 @@ fun LedgerScreen(
                                 )
                                 if (dayNetDebit > 0L) {
                                     Text(
-                                        text = "Spent ${CurrencyFormatter.formatInr(dayNetDebit)}",
+                                        text = CurrencyFormatter.formatInr(dayNetDebit),
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = RupayTheme.extra.subtleText
+                                        color = RupayTheme.extra.tertiaryText
                                     )
                                 }
                             }
-                            RupayCard {
-                                Column {
-                                    dayTxns.forEachIndexed { idx, txn ->
-                                        TransactionRow(
-                                            txn = txn,
-                                            category = state.categoryMap[txn.categoryId],
-                                            accountName = state.accountMap[txn.accountId]?.name,
-                                            onClick = { editingTxn = txn }
+                            SurfaceGroup {
+                                dayTxns.forEachIndexed { idx, txn ->
+                                    TransactionRow(
+                                        txn = txn,
+                                        category = state.categoryMap[txn.categoryId],
+                                        accountName = state.accountMap[txn.accountId]?.name,
+                                        onClick = { editingTxn = txn }
+                                    )
+                                    if (idx < dayTxns.lastIndex) {
+                                        HorizontalDivider(
+                                            color = RupayTheme.extra.hairline,
+                                            modifier = Modifier.padding(start = 68.dp, end = 16.dp)
                                         )
-                                        if (idx < dayTxns.lastIndex) {
-                                            HorizontalDivider(
-                                                color = RupayTheme.extra.cardBorder,
-                                                modifier = Modifier.padding(horizontal = 14.dp)
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -230,7 +242,7 @@ fun LedgerScreen(
 
     if (showAddSheet) {
         TransactionEditorSheet(
-            title = "Add Transaction",
+            title = "New entry",
             initialTxn = null,
             categories = state.categories,
             accounts = state.accounts,
@@ -245,7 +257,7 @@ fun LedgerScreen(
 
     editingTxn?.let { txn ->
         TransactionEditorSheet(
-            title = "Edit Transaction",
+            title = "Edit entry",
             initialTxn = txn,
             categories = state.categories,
             accounts = state.accounts,
@@ -303,7 +315,7 @@ private fun TransactionEditorSheet(
         mutableStateOf(
             initialTxn?.let {
                 if (it.amountPaise % 100L == 0L) (it.amountPaise / 100L).toString()
-                else String.format(java.util.Locale.US, "%.2f", it.amountPaise / 100.0)
+                else String.format(Locale.US, "%.2f", it.amountPaise / 100.0)
             }.orEmpty()
         )
     }
@@ -317,7 +329,11 @@ private fun TransactionEditorSheet(
     var saveRule by remember { mutableStateOf(false) }
     var autoSaveRule by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -334,15 +350,15 @@ private fun TransactionEditorSheet(
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 if (onDelete != null) {
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = RupayTheme.extra.expense)
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = RupayTheme.extra.expense)
                     }
                 }
             }
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val options = listOf(
-                    TransactionType.DEBIT to "Debit",
-                    TransactionType.CREDIT to "Credit",
+                    TransactionType.DEBIT to "Spent",
+                    TransactionType.CREDIT to "Income",
                     TransactionType.SELF_TRANSFER to "Transfer"
                 )
                 options.forEachIndexed { idx, (opt, label) ->
@@ -360,6 +376,7 @@ private fun TransactionEditorSheet(
                 label = { Text("Amount (₹)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 textStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -367,8 +384,9 @@ private fun TransactionEditorSheet(
             OutlinedTextField(
                 value = merchant,
                 onValueChange = { merchant = it },
-                label = { Text("Merchant / Payee") },
+                label = { Text("Paid to / Received from") },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -382,19 +400,21 @@ private fun TransactionEditorSheet(
                     FilterChip(
                         selected = selectedCatId == cat.id,
                         onClick = { selectedCatId = cat.id },
-                        label = { Text("${cat.iconEmoji} ${cat.name}") }
+                        label = { Text(cat.name) },
+                        shape = RoundedCornerShape(100.dp)
                     )
                 }
             }
 
             if (accounts.isNotEmpty()) {
-                Text("Account / Wallet", style = MaterialTheme.typography.labelMedium, color = RupayTheme.extra.subtleText)
+                Text("Account", style = MaterialTheme.typography.labelMedium, color = RupayTheme.extra.subtleText)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     accounts.forEach { acct ->
                         FilterChip(
                             selected = selectedAcctId == acct.id,
                             onClick = { selectedAcctId = acct.id },
-                            label = { Text(acct.name) }
+                            label = { Text(acct.name) },
+                            shape = RoundedCornerShape(100.dp)
                         )
                     }
                 }
@@ -403,8 +423,9 @@ private fun TransactionEditorSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("Note / Split details") },
+                label = { Text("Note") },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -412,18 +433,19 @@ private fun TransactionEditorSheet(
             OutlinedTextField(
                 value = tags,
                 onValueChange = { tags = it },
-                label = { Text("Tags (comma separated)") },
+                label = { Text("Tags") },
                 placeholder = { Text("work, trip, reimbursed") },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (initialTxn != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isIgnored, onCheckedChange = { isIgnored = it })
-                        Text("Ignore in totals & analytics", style = MaterialTheme.typography.bodySmall)
+                        Text("Hide from totals", style = MaterialTheme.typography.bodySmall)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
@@ -433,24 +455,27 @@ private fun TransactionEditorSheet(
                                 if (!it) autoSaveRule = false
                             }
                         )
-                        Text("Remember category rule for this merchant", style = MaterialTheme.typography.bodySmall)
+                        Text("Always suggest this category for merchant", style = MaterialTheme.typography.bodySmall)
                     }
                     if (saveRule) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = autoSaveRule, onCheckedChange = { autoSaveRule = it })
-                            Text("Auto-tag silently next time (skip popup)", style = MaterialTheme.typography.bodySmall)
+                            Text("Auto-tag silently next time", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
-                if (!initialTxn.utrRef.isNullOrBlank() || !initialTxn.rawPreview.isBlank()) {
+
+                // Clean human-readable receipt metadata (no raw debug dumps)
+                val details = buildList {
+                    initialTxn.sourceApp?.takeIf { it.isNotBlank() }?.let { add("Via $it") }
+                    initialTxn.utrRef?.takeIf { it.isNotBlank() }?.let { add("Ref $it") }
+                    initialTxn.upiId?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+                if (details.isNotEmpty()) {
                     Text(
-                        text = buildString {
-                            append("Source: ${initialTxn.sourceType.name}")
-                            initialTxn.utrRef?.let { append(" · UTR: $it") }
-                            initialTxn.upiId?.let { append("\nUPI: $it") }
-                        },
+                        text = details.joinToString("  ·  "),
                         style = MaterialTheme.typography.labelSmall,
-                        color = RupayTheme.extra.subtleText
+                        color = RupayTheme.extra.tertiaryText
                     )
                 }
             }
@@ -459,7 +484,11 @@ private fun TransactionEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text("Cancel")
                 }
                 val parsedAmount = TransactionParser.parseRupeesToPaise(amountText)
@@ -469,7 +498,7 @@ private fun TransactionEditorSheet(
                             onSave(
                                 parsedAmount,
                                 type,
-                                merchant.trim().ifBlank { "Transaction" },
+                                merchant.trim().ifBlank { "Payment" },
                                 selectedCatId,
                                 selectedAcctId,
                                 note.trim(),
@@ -481,9 +510,10 @@ private fun TransactionEditorSheet(
                         }
                     },
                     enabled = parsedAmount != null && parsedAmount > 0L,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1.4f)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Save changes")
                 }
             }
         }

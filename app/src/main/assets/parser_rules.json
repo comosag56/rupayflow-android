@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "ignoreKeywords": [
     "\\botp\\b",
     "one time password",
@@ -32,7 +32,17 @@
     "scratch card",
     "won a reward",
     "you won",
-    "unlock cashback"
+    "unlock cashback",
+    "reward points?",
+    "loyalty points?",
+    "points? credited",
+    "missed voice call",
+    "missed video call",
+    "incoming voice call",
+    "incoming video call"
+  ],
+  "chatAppPackages": [
+    "com.whatsapp"
   ],
   "upiAppPackages": [
     { "packageName": "com.google.android.apps.nbu.paisa.user", "label": "GPay" },
@@ -97,9 +107,9 @@
     "sent you"
   ],
   "amountPatterns": [
-    "(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
-    "(?:debited|credited|paid|sent|received|spent)\\s+(?:by|for|with|of)?\\s*(?:INR|Rs\\.?|₹)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+    "(?:INR|Rs\\.?|₹)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
   ],
+  "nonCurrencyUnitSuffixPattern": "^\\s*(?:videos?|photos?|images?|pics?|messages?|msgs?|files?|stickers?|voice\\s+notes?|notes?|gifs?|documents?|docs?|contacts?|points?|pts?|coins?|rewards?|days?|hours?|hrs?|mins?|minutes?|secs?|seconds?|weeks?|months?|years?|people|members?|times?|items?)\\b",
   "accountLast4Patterns": [
     "(?:a/c|acct?|account|card|xx+)\\s*(?:no\\.?|ending|number)?\\s*(?:x+|\\*+|-)*([0-9]{4})",
     "from\\s+(?:a/c|acct?|bank)\\s*[*xX]+([0-9]{4})",
@@ -155,6 +165,27 @@
       "bankName": "Kotak Bank",
       "type": "DEBIT",
       "regex": "sent\\s+(?:rs\\.?|inr|₹)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+from\\s+kotak\\s+bank\\s+ac\\s*[x*]*?(?<account>[0-9]{4})\\s+to\\s+(?<merchant>[^\\n.]+?)\\s+on\\s+",
+      "flags": "i"
+    },
+    {
+      "id": "whatsapp_received_notif",
+      "bankName": "WhatsApp Pay",
+      "type": "CREDIT",
+      "regex": "^(?<merchant>[^—\\n]{2,40}?)\\s+(?:paid|sent)\\s+you\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)(?:\\s+(?:via|on|ref|upi)\\b|\\.|$)",
+      "flags": "i"
+    },
+    {
+      "id": "whatsapp_paid_notif",
+      "bankName": "WhatsApp Pay",
+      "type": "DEBIT",
+      "regex": "^(?:you\\s+(?:paid|sent))\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+to\\s+(?<merchant>[^\\n.]+?)(?:\\s+(?:via|on|ref|upi)\\b|\\.|$)",
+      "flags": "i"
+    },
+    {
+      "id": "whatsapp_paid_alt_notif",
+      "bankName": "WhatsApp Pay",
+      "type": "DEBIT",
+      "regex": "^(?:you\\s+paid)\\s+(?!you\\b)(?<merchant>[^\\n]+?)\\s+(?:₹|rs\\.?|inr)\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)(?:\\s+(?:via|on|ref|upi)\\b|\\.|$)",
       "flags": "i"
     },
     {
