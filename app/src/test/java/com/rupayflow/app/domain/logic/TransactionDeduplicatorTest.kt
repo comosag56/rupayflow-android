@@ -129,4 +129,34 @@ class TransactionDeduplicatorTest {
             TransactionDeduplicator.pickBetterMerchant("Blue Tokai", "GPay")
         )
     }
+
+    @Test
+    fun emailFuzzyMergesWithSmsWithinFiveMinutesButNotWithAnotherEmail() {
+        val sms = listOf(
+            DedupCandidate(
+                id = 50L,
+                amountPaise = 45_000L,
+                type = TransactionType.DEBIT,
+                utrRef = null,
+                sourceType = TransactionSource.SMS,
+                timestamp = 1_000_000L,
+                merchant = "Zomato",
+                upiId = null,
+                accountLast4 = "4821"
+            )
+        )
+        val delayedEmail = DedupIncoming(
+            amountPaise = 45_000L,
+            type = TransactionType.DEBIT,
+            utrRef = null,
+            sourceType = TransactionSource.EMAIL,
+            timestamp = 1_240_000L // +4 minutes (within EMAIL 5-min window)
+        )
+        assertNotNull(TransactionDeduplicator.findDuplicate(delayedEmail, sms))
+
+        // Two separate emails of the same amount MUST stay separate
+        val firstEmail = listOf(sms.first().copy(sourceType = TransactionSource.EMAIL))
+        val secondEmail = delayedEmail.copy(timestamp = 1_020_000L)
+        assertNull(TransactionDeduplicator.findDuplicate(secondEmail, firstEmail))
+    }
 }

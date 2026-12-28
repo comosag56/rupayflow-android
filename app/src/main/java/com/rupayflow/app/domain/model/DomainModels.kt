@@ -13,6 +13,7 @@ enum class TransactionType {
 enum class TransactionSource {
     SMS,
     NOTIFICATION,
+    EMAIL,
     MANUAL,
     IMPORT
 }

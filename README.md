@@ -7,24 +7,24 @@
 [![Latest Release](https://img.shields.io/github/v/release/comosag56/rupayflow-android?style=flat-square&color=2952CC)](https://github.com/comosag56/rupayflow-android/releases/latest)
 [![Build](https://github.com/comosag56/rupayflow-android/actions/workflows/build-apk.yml/badge.svg)](https://github.com/comosag56/rupayflow-android/actions/workflows/build-apk.yml)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-16845B?style=flat-square)](https://github.com/comosag56/rupayflow-android/releases/latest)
-[![Offline](https://img.shields.io/badge/Network-No%20INTERNET%20permission-3B62B8?style=flat-square)](#privacy--permissions)
+[![Offline](https://img.shields.io/badge/Sync-Local%20only%20%7C%20Optional%20IMAP-3B62B8?style=flat-square)](#privacy--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-525760?style=flat-square)](LICENSE)
 
-[**Download APK (v2.0.0)**](https://github.com/comosag56/rupayflow-android/releases/download/v2.0.0/RupayFlow-v2.0.0.apk) · [**All Releases**](https://github.com/comosag56/rupayflow-android/releases) · [**Report a Missed SMS**](.github/ISSUE_TEMPLATE/bank-sms-format.md)
+[**Download Latest APK**](https://github.com/comosag56/rupayflow-android/releases/latest) · [**All Releases**](https://github.com/comosag56/rupayflow-android/releases) · [**Report a Missed SMS**](.github/ISSUE_TEMPLATE/bank-sms-format.md)
 
 </div>
 
 ---
 
-RupayFlow detects incoming and outgoing UPI payments on your Android phone, brings up a compact floating category picker over whatever app is open, and organizes your spending into budgets, goals, bills, and interactive charts — with zero servers, zero accounts, and zero `INTERNET` permission.
+RupayFlow detects incoming and outgoing UPI payments on your Android phone, brings up a compact floating category picker over whatever app is open, and organizes your spending into budgets, goals, bills, and interactive charts — with zero RupayFlow servers, zero accounts, and zero telemetry.
 
-> **Status:** Public beta (`v2.0.0`). Distributed directly as a signed Android APK rather than through Google Play.
+> **Status:** Public beta (`v2.1.0`). Distributed directly as a signed Android APK rather than through Google Play.
 
 ---
 
 ## Download & Install
 
-1. Download [**`RupayFlow-v2.0.0.apk`**](https://github.com/comosag56/rupayflow-android/releases/download/v2.0.0/RupayFlow-v2.0.0.apk) *(12.4 MB, signed release build)*.
+1. Download the latest signed APK from [**Releases**](https://github.com/comosag56/rupayflow-android/releases/latest).
 2. Open the file on your Android phone and approve **Install unknown apps** if prompted.
 3. Launch RupayFlow, go to **Settings → Setup**, and enable these in order:
 
@@ -45,7 +45,7 @@ RupayFlow detects incoming and outgoing UPI payments on your Android phone, brin
 
 ## Highlights
 
-- **Dual-engine capture:** Combines bank SMS (`BroadcastReceiver`) and app notifications (`NotificationListenerService`) across 14 payment and banking apps.
+- **Triple-engine capture:** Combines bank SMS (`BroadcastReceiver`), live app notifications (`NotificationListenerService` across 14 payment and banking apps), and **optional bank alert email sync** over TLS (`IMAP + App Password`) as a future-proof fallback if banks turn off SMS alerts.
 - **Built-in noise filtering:** Ignores OTPs, failed payments, mandates, collect requests, promos, reward-point messages, and ordinary WhatsApp chats (such as `"Sent 3 videos"` or messages merely mentioning rupees). Requires an explicit currency marker for notification parsing and checks `Notification.CATEGORY_MESSAGE` / `MessagingStyle` metadata before parsing chat apps.
 - **Cross-source deduplication:** Exact UTR/reference matches always merge. Fuzzy matches (same amount + direction within ±120s) merge **only across different sources** (`SMS` ↔ `NOTIFICATION`), so back-to-back payments of the same amount stay separate.
 - **Self-transfer detection:** Matches your configured UPI IDs, tracked account last 4 digits, and opposite-direction same-amount pairs across different accounts within ±5 minutes so internal transfers never inflate spending.
@@ -66,7 +66,8 @@ flowchart LR
     SMS["Bank SMS\n(SmsReceiver)"] --> P["TransactionParser\n(parser_rules.json)"]
     NTF["App Notifications\n(UpiNotificationListener)"] --> G{"Chat app\nfilter"}
     G --> P
-    P --> D["TransactionDeduplicator\n(UTR + cross-source ±120s)"]
+    EML["Optional Email Alerts\n(IMAP TLS + WorkManager)"] --> P
+    P --> D["TransactionDeduplicator\n(UTR + cross-source fuzzy)"]
     D --> S["SelfTransferDetector\n(own UPIs + ±5m pairs)"]
     S --> R["MerchantRuleMatcher\n& Recurring bill match"]
     R --> DB[("Room SQLite\n(on-device only)")]
@@ -77,7 +78,9 @@ flowchart LR
 
 ## Privacy & Permissions
 
-RupayFlow does **not** declare `android.permission.INTERNET`. Your financial data never leaves your phone unless you explicitly export a CSV or backup file and share it yourself.
+RupayFlow has **no backend server, no accounts, no ads, and no telemetry.** All financial data stays locally in Room (SQLite) unless you explicitly export a CSV or backup file.
+
+Network permissions (`INTERNET`, `ACCESS_NETWORK_STATE`) are used **only when you turn on optional Email Sync**, connecting directly from your phone to your chosen IMAP server over TLS (port 993). Only known bank/UPI sender domains are queried on the server, messages are read with `BODY.PEEK` (your read/unread status never changes), and your App Password is encrypted with an **Android Keystore AES-256-GCM** key and excluded from backups.
 
 | Permission | Purpose |
 | --- | --- |
@@ -88,6 +91,7 @@ RupayFlow does **not** declare `android.permission.INTERNET`. Your financial dat
 | `POST_NOTIFICATIONS` | Display fallback categorize notifications and budget alerts. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prevent aggressive background task killing. |
 | `USE_BIOMETRIC` | Optional fingerprint, face, or device-credential app lock. |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Used **only** for optional IMAP Email Sync (off by default). Connects directly to your own email provider over TLS. |
 
 Supported notification packages are listed in [`app/src/main/assets/parser_rules.json`](app/src/main/assets/parser_rules.json) (GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, WhatsApp Pay, iMobile, HDFC Bank, YONO SBI, Axis Mobile, Kotak811, Jupiter, and Fi Money).
 

@@ -24,16 +24,17 @@ data class DedupIncoming(
 )
 
 object TransactionDeduplicator {
-    const val FUZZY_WINDOW_MS: Long = 120_000L // ±2 minutes
+    const val FUZZY_WINDOW_MS: Long = 120_000L       // ±2 minutes (SMS ↔ NOTIFICATION)
+    const val EMAIL_FUZZY_WINDOW_MS: Long = 300_000L // ±5 minutes when one side is EMAIL
 
     /**
      * Finds a matching existing transaction to merge with instead of inserting a duplicate.
      *
      * Rules:
      * 1. Exact UTR/ref match ALWAYS deduplicates regardless of source.
-     * 2. Fuzzy match (same amount + same type within ±120s) ONLY merges across DIFFERENT
-     *    sources (SMS ↔ NOTIFICATION or IMPORT ↔ NOTIFICATION), NEVER two events from the
-     *    same source — so two legitimate back-to-back ₹20 payments stay separate.
+     * 2. Fuzzy match (same amount + same type within window) ONLY merges across DIFFERENT
+     *    sources (SMS ↔ NOTIFICATION, EMAIL ↔ SMS, EMAIL ↔ NOTIFICATION), NEVER two events
+     *    from the same source — so two legitimate back-to-back ₹20 payments stay separate.
      */
     fun findDuplicate(
         incoming: DedupIncoming,
@@ -55,7 +56,14 @@ object TransactionDeduplicator {
             val sameAmount = candidate.amountPaise == incoming.amountPaise
             val sameType = candidate.type == incoming.type ||
                 candidate.type == TransactionType.SELF_TRANSFER
-            val withinWindow = kotlin.math.abs(candidate.timestamp - incoming.timestamp) <= FUZZY_WINDOW_MS
+            val maxWindow = if (incoming.sourceType == TransactionSource.EMAIL ||
+                candidate.sourceType == TransactionSource.EMAIL
+            ) {
+                EMAIL_FUZZY_WINDOW_MS
+            } else {
+                FUZZY_WINDOW_MS
+            }
+            val withinWindow = kotlin.math.abs(candidate.timestamp - incoming.timestamp) <= maxWindow
 
             // If both carry distinct UTRs, they are definitely distinct transactions.
             val candidateUtr = candidate.utrRef?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }

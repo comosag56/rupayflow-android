@@ -25,14 +25,22 @@ import com.rupayflow.app.domain.model.RecurringFrequency
 import com.rupayflow.app.domain.model.ThemeMode
 import com.rupayflow.app.domain.model.TransactionSource
 import com.rupayflow.app.domain.model.TransactionType
+import com.rupayflow.app.email.EmailCredentialsStore
+import com.rupayflow.app.email.EmailProviderPreset
+import com.rupayflow.app.email.EmailSyncEngine
+import com.rupayflow.app.email.EmailSyncSettings
+import com.rupayflow.app.email.ImapClient
+import com.rupayflow.app.email.ImapConfig
 import com.rupayflow.app.util.PermissionStatus
 import com.rupayflow.app.util.PermissionUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
 data class MainUiState(
@@ -47,6 +55,7 @@ data class MainUiState(
     val recurringBills: List<RecurringBillEntity> = emptyList(),
     val prefs: UserPrefsState = UserPrefsState(),
     val permissions: PermissionStatus = PermissionStatus(false, false, false, false, false, false),
+    val emailSettings: EmailSyncSettings = EmailSyncSettings(),
     val summary: InsightsSummary? = null,
     val monthlySeries: List<MonthlyCashFlow> = emptyList(),
     val statusBanner: String? = null,
@@ -75,6 +84,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val selectedMonth = MutableStateFlow(YearMonth.now())
     private val permissions = MutableStateFlow(PermissionUtils.getStatus(application))
+    private val emailStore = EmailCredentialsStore(application)
+    private val emailSettings = MutableStateFlow(emailStore.readSettings())
     private val statusBanner = MutableStateFlow<String?>(null)
     private val isBusy = MutableStateFlow(false)
 
@@ -98,13 +109,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         MetaBundle(goals, bills, prefs, month, perms)
     }
 
-    private val uiFeedbackFlow = combine(statusBanner, isBusy) { banner, busy -> banner to busy }
+    private val uiFeedbackFlow = combine(statusBanner, isBusy, emailSettings) { banner, busy, email ->
+        FeedbackBundle(banner, busy, email)
+    }
 
     val uiState: StateFlow<MainUiState> = combine(
         coreDataFlow,
         metaDataFlow,
         uiFeedbackFlow
-    ) { core, meta, (banner, busy) ->
+    ) { core, meta, feedback ->
         val analyticsTxns = core.txns.map {
             AnalyticsTxn(
                 amountPaise = it.amountPaise,
@@ -146,10 +159,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             recurringBills = meta.bills,
             prefs = meta.prefs,
             permissions = meta.perms,
+            emailSettings = feedback.email,
             summary = summary,
             monthlySeries = monthlySeries,
-            statusBanner = banner,
-            isBusy = busy
+            statusBanner = feedback.banner,
+            isBusy = feedback.busy
         )
     }.stateIn(
         scope = viewModelScope,
@@ -404,6 +418,80 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    // Optional IMAP Email Sync
+    fun connectEmailAccount(
+        provider: EmailProviderPreset,
+        host: String,
+        port: Int,
+        email: String,
+        appPassword: String
+    ) = viewModelScope.launch {
+        val cleanHost = host.trim().ifBlank { provider.host }
+        val cleanEmail = email.trim()
+        val cleanPass = appPassword.trim()
+        if (cleanHost.isBlank() || cleanEmail.isBlank() || cleanPass.isBlank()) {
+            statusBanner.value = "Fill in host, email, and app password"
+            return@launch
+        }
+
+        isBusy.value = true
+        val senderDomains = com.rupayflow.app.data.parser.RulesLoader.getParser(app).emailSenderFilters()
+        val testResult = withContext(Dispatchers.IO) {
+            ImapClient().testConnection(
+                ImapConfig(cleanHost, port, cleanEmail, cleanPass),
+                senderDomains
+            )
+        }
+        isBusy.value = false
+
+        testResult.fold(
+            onSuccess = { matchedCount ->
+                emailStore.saveConnection(
+                    providerId = provider.id,
+                    host = cleanHost,
+                    port = port,
+                    email = cleanEmail,
+                    appPassword = cleanPass,
+                    enabled = true
+                )
+                EmailSyncEngine.schedulePeriodic(app)
+                emailSettings.value = emailStore.readSettings()
+                statusBanner.value = "Connected ($matchedCount bank alert email${if (matchedCount == 1) "" else "s"} in last 7 days)"
+            },
+            onFailure = { err ->
+                statusBanner.value = err.message ?: "Could not connect to IMAP server"
+            }
+        )
+    }
+
+    fun setEmailSyncEnabled(enabled: Boolean) {
+        if (enabled && !emailStore.readSettings().hasPassword) {
+            statusBanner.value = "Connect an email account first"
+            return
+        }
+        emailStore.setEnabled(enabled)
+        if (enabled) EmailSyncEngine.schedulePeriodic(app) else EmailSyncEngine.cancelPeriodic(app)
+        emailSettings.value = emailStore.readSettings()
+    }
+
+    fun syncEmailNow() = viewModelScope.launch {
+        isBusy.value = true
+        val result = EmailSyncEngine.runSync(app, isManual = true)
+        isBusy.value = false
+        emailSettings.value = emailStore.readSettings()
+        statusBanner.value = result.fold(
+            onSuccess = { it.message },
+            onFailure = { it.message ?: "Email sync failed" }
+        )
+    }
+
+    fun disconnectEmail() {
+        EmailSyncEngine.cancelPeriodic(app)
+        emailStore.clear()
+        emailSettings.value = emailStore.readSettings()
+        statusBanner.value = "Email disconnected"
+    }
+
     private fun shareFile(file: java.io.File, mimeType: String, chooserTitle: String) {
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -431,5 +519,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val prefs: UserPrefsState,
         val month: YearMonth,
         val perms: PermissionStatus
+    )
+
+    private data class FeedbackBundle(
+        val banner: String?,
+        val busy: Boolean,
+        val email: EmailSyncSettings
     )
 }

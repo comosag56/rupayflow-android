@@ -5,9 +5,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class ParserRulesConfig(
-    val version: Int = 2,
+    val version: Int = 3,
     val ignoreKeywords: List<String> = emptyList(),
     val chatAppPackages: List<String> = listOf("com.whatsapp"),
+    val emailSenderFilters: List<String> = emptyList(),
     val upiAppPackages: List<AppPackageRule> = emptyList(),
     val bankSenderMappings: List<BankSenderRule> = emptyList(),
     val debitKeywords: List<String> = emptyList(),

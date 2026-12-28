@@ -1,5 +1,27 @@
 {
-  "version": 2,
+  "version": 3,
+  "emailSenderFilters": [
+    "hdfcbank.net",
+    "hdfcbank.com",
+    "sbi.co.in",
+    "icicibank.com",
+    "axisbank.com",
+    "kotak.com",
+    "idfcfirstbank.com",
+    "federalbank.co.in",
+    "indusind.com",
+    "yesbank.in",
+    "canarabank.com",
+    "pnb.co.in",
+    "bankofbaroda.co.in",
+    "paytm.com",
+    "phonepe.com",
+    "amazon.in",
+    "jupiter.money",
+    "fi.money",
+    "sliceit.com",
+    "getonecard.app"
+  ],
   "ignoreKeywords": [
     "\\botp\\b",
     "one time password",

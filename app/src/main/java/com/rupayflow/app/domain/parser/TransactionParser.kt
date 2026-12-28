@@ -56,6 +56,8 @@ class TransactionParser(private val config: ParserRulesConfig) {
 
     fun isChatApp(packageName: String): Boolean = chatAppPackages.contains(packageName)
 
+    fun emailSenderFilters(): List<String> = config.emailSenderFilters
+
     fun labelForPackage(packageName: String): String? = appPackageMap[packageName]
 
     fun parseSms(
@@ -165,6 +167,53 @@ class TransactionParser(private val config: ParserRulesConfig) {
             sourceType = TransactionSource.NOTIFICATION,
             timestamp = timestamp,
             rawPreview = combined.take(260)
+        )
+    }
+
+    /**
+     * Parses a bank/UPI transaction alert email (subject + extracted plain text body).
+     * Requires an explicit currency marker and rejects non-currency units and ignore keywords.
+     */
+    fun parseEmail(
+        sender: String,
+        subject: String,
+        body: String,
+        timestamp: Long
+    ): ParsedTransaction? {
+        val cleanSubject = normalizeText(subject)
+        val cleanBody = normalizeText(body)
+        val combined = listOf(cleanSubject, cleanBody).filter { it.isNotBlank() }.joinToString(" — ")
+        if (combined.isBlank() || shouldIgnore(combined)) return null
+        if (!currencyMarkerRegex.matcher(combined).find()) return null
+
+        val bankName = detectBankName(sender, combined)
+        val templateHit = tryTemplates(cleanBody, bankName, restrictToLabel = null)
+            ?: tryTemplates(combined, bankName, restrictToLabel = null)
+        val type = templateHit?.type ?: detectType(combined) ?: return null
+        val amountPaise = templateHit?.amountPaise ?: extractAmountPaise(combined) ?: return null
+        if (amountPaise <= 0L) return null
+
+        val upiId = extractFirstGroup(upiIdRegex, combined)
+        val accountLast4 = templateHit?.accountLast4 ?: extractFirstFromList(accountRegexes, combined)
+        val utrRef = extractFirstFromList(utrRegexes, combined)?.uppercase()
+        val merchantRaw = templateHit?.merchant
+            ?: extractFirstFromList(merchantRegexes, cleanBody)
+            ?: extractFirstFromList(merchantRegexes, cleanSubject)
+            ?: upiId
+            ?: "Unknown Merchant"
+
+        return ParsedTransaction(
+            amountPaise = amountPaise,
+            type = type,
+            merchant = cleanMerchantName(merchantRaw),
+            upiId = upiId?.lowercase(),
+            accountLast4 = accountLast4,
+            bankName = templateHit?.bankName ?: bankName,
+            utrRef = utrRef,
+            sourceApp = bankName?.let { "$it Email" } ?: "Email",
+            sourceType = TransactionSource.EMAIL,
+            timestamp = timestamp,
+            rawPreview = cleanSubject.ifBlank { cleanBody }.take(260)
         )
     }
 

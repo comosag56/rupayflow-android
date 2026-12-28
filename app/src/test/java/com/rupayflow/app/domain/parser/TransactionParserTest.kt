@@ -226,4 +226,28 @@ class TransactionParserTest {
             )
         )
     }
+
+    @Test
+    fun parsesBankAlertEmailAndRejectsPromoEmails() {
+        val debit = parser.parseEmail(
+            sender = "alerts@hdfcbank.net",
+            subject = "Transaction alert on your HDFC Bank account",
+            body = "Sent Rs.450.00 from HDFC Bank A/c XX4821 to ZOMATO on 28/12/26. UPI Ref 912345678901.",
+            timestamp = 1_700_000_000_000L
+        )
+        assertNotNull(debit)
+        assertEquals(45_000L, debit!!.amountPaise)
+        assertEquals(TransactionType.DEBIT, debit.type)
+        assertEquals(TransactionSource.EMAIL, debit.sourceType)
+        assertEquals("912345678901", debit.utrRef)
+
+        assertNull(
+            parser.parseEmail(
+                sender = "offers@hdfcbank.net",
+                subject = "Pre-approved loan offer of Rs 5,00,000",
+                body = "Apply now for instant cashback offer!",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+    }
 }

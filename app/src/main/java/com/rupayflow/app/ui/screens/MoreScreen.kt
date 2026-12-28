@@ -28,11 +28,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rupayflow.app.data.local.AccountEntity
@@ -71,11 +77,13 @@ import com.rupayflow.app.domain.model.AccountType
 import com.rupayflow.app.domain.model.CategoryType
 import com.rupayflow.app.domain.model.ThemeMode
 import com.rupayflow.app.domain.parser.TransactionParser
+import com.rupayflow.app.email.EmailProviderPreset
 import com.rupayflow.app.ui.MainUiState
 import com.rupayflow.app.ui.components.SectionHeader
 import com.rupayflow.app.ui.components.SurfaceGroup
 import com.rupayflow.app.ui.theme.RupayTheme
 import com.rupayflow.app.util.CurrencyFormatter
+import com.rupayflow.app.util.DateFormatter
 import com.rupayflow.app.util.PermissionUtils
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -84,6 +92,10 @@ fun MoreScreen(
     state: MainUiState,
     onRefreshPermissions: () -> Unit,
     onImportPastSms: (days: Int) -> Unit,
+    onConnectEmail: (EmailProviderPreset, String, Int, String, String) -> Unit,
+    onSetEmailEnabled: (Boolean) -> Unit,
+    onSyncEmailNow: () -> Unit,
+    onDisconnectEmail: () -> Unit,
     onSetTheme: (ThemeMode) -> Unit,
     onSetOverlayEnabled: (Boolean) -> Unit,
     onSetPromptOnCredit: (Boolean) -> Unit,
@@ -105,6 +117,7 @@ fun MoreScreen(
     var showCategoryDialog by remember { mutableStateOf(false) }
     var showSelfUpiDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
+    var showEmailDialog by remember { mutableStateOf(false) }
 
     val smsPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -213,7 +226,94 @@ fun MoreScreen(
             }
         }
 
-        // 2. Accounts & Own UPI IDs
+        // 2. Optional Email Alerts Engine (IMAP + App Password)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(title = "Email alerts (optional)")
+                SurfaceGroup(cornerRadius = 20.dp) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val es = state.emailSettings
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Email,
+                                contentDescription = null,
+                                tint = if (es.hasPassword && es.enabled) RupayTheme.extra.income else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (es.hasPassword) es.email else "Catch alerts even without SMS",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (es.hasPassword) {
+                                        val providerLabel = EmailProviderPreset.fromId(es.providerId).label
+                                        val status = when {
+                                            es.lastSyncSummary.isNotBlank() -> es.lastSyncSummary
+                                            es.lastSyncMs > 0L -> "Last checked ${DateFormatter.formatFull(es.lastSyncMs)}"
+                                            else -> "Ready to sync"
+                                        }
+                                        "$providerLabel · $status"
+                                    } else {
+                                        "Reads bank alert emails directly over TLS using an app password. Leave off to stay offline."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RupayTheme.extra.subtleText
+                                )
+                            }
+                        }
+
+                        if (!es.hasPassword) {
+                            Button(
+                                onClick = { showEmailDialog = true },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Connect email")
+                            }
+                        } else {
+                            ToggleRow(
+                                title = "Background sync",
+                                subtitle = "Check for new bank alerts every 15 minutes",
+                                checked = es.enabled,
+                                onCheckedChange = onSetEmailEnabled
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onSyncEmailNow,
+                                    enabled = !state.isBusy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (state.isBusy) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Sync now")
+                                }
+                                OutlinedButton(
+                                    onClick = onDisconnectEmail,
+                                    enabled = !state.isBusy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Disconnect", color = RupayTheme.extra.expense)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Accounts & Own UPI IDs
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(
@@ -495,6 +595,17 @@ fun MoreScreen(
         )
     }
 
+    if (showEmailDialog) {
+        EmailSetupDialog(
+            isBusy = state.isBusy,
+            onDismiss = { showEmailDialog = false },
+            onConnect = { preset, host, port, email, pass ->
+                onConnectEmail(preset, host, port, email, pass)
+                showEmailDialog = false
+            }
+        )
+    }
+
     if (showRestoreDialog) {
         var jsonText by remember { mutableStateOf("") }
         AlertDialog(
@@ -687,6 +798,106 @@ private fun AddCategoryDialog(
                 onClick = { onSave(name, colorHex, type) },
                 enabled = name.isNotBlank()
             ) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmailSetupDialog(
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: (EmailProviderPreset, host: String, port: Int, email: String, appPassword: String) -> Unit
+) {
+    var preset by remember { mutableStateOf(EmailProviderPreset.GMAIL) }
+    var host by remember { mutableStateOf(EmailProviderPreset.GMAIL.host) }
+    var portText by remember { mutableStateOf(EmailProviderPreset.GMAIL.port.toString()) }
+    var email by remember { mutableStateOf("") }
+    var appPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Connect email (IMAP)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EmailProviderPreset.entries.forEach { option ->
+                        FilterChip(
+                            selected = preset == option,
+                            onClick = {
+                                preset = option
+                                if (option != EmailProviderPreset.CUSTOM) {
+                                    host = option.host
+                                    portText = option.port.toString()
+                                }
+                            },
+                            label = { Text(option.label) }
+                        )
+                    }
+                }
+                Text(
+                    text = preset.appPasswordHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RupayTheme.extra.subtleText
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email address") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
+                )
+                OutlinedTextField(
+                    value = appPassword,
+                    onValueChange = { appPassword = it },
+                    label = { Text("App password") },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showPassword) "Hide password" else "Show password"
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
+                )
+                if (preset == EmailProviderPreset.CUSTOM) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = host,
+                            onValueChange = { host = it },
+                            label = { Text("IMAP host") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = portText,
+                            onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Port") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(0.45f),
+                            singleLine = true
+                        )
+                    }
+                }
+                Text(
+                    text = "Only bank alert senders are queried over TLS. Your password is encrypted in Android Keystore and excluded from backups.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RupayTheme.extra.tertiaryText
+                )
+            }
+        },
+        confirmButton = {
+            val port = portText.toIntOrNull()?.coerceIn(1, 65535) ?: 993
+            Button(
+                onClick = { onConnect(preset, host, port, email, appPassword) },
+                enabled = !isBusy && email.contains("@") && appPassword.isNotBlank() && host.isNotBlank()
+            ) { Text("Connect & test") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
