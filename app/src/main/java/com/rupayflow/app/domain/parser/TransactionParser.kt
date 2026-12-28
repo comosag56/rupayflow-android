@@ -364,14 +364,16 @@ class TransactionParser(private val config: ParserRulesConfig) {
     private fun cleanMerchantName(raw: String): String {
         val stripped = raw
             .replace(Regex("^(?:VPA|UPI)\\s+", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s+(?:on|via|ref|upi|from|not you|if not).*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+(?:from\\s+upi|via\\s+upi|on|via|ref|upi|from|not you|if not|call\\s+[0-9]).*$", RegexOption.IGNORE_CASE), "")
             .trim(' ', '.', ',', ';', '-', ':', '/')
 
-        if (stripped.isBlank()) return "Unknown Merchant"
-        if (stripped.contains("@")) return stripped.lowercase()
+        val lower = stripped.lowercase()
+        val noiseMerchants = setOf("app", "upi app", "upi", "bank", "account", "payment", "a/c", "ed", "i")
+        if (stripped.length < 2 || lower in noiseMerchants) return "Unknown Merchant"
+        if (stripped.contains("@")) return lower
 
         return if (stripped == stripped.uppercase() && stripped.length > 3) {
-            stripped.lowercase().split(" ").filter { it.isNotBlank() }.joinToString(" ") { word ->
+            lower.split(" ").filter { it.isNotBlank() }.joinToString(" ") { word ->
                 word.replaceFirstChar { it.uppercase() }
             }
         } else {

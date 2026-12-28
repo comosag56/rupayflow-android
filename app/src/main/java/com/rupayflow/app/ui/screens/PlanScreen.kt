@@ -136,7 +136,11 @@ fun PlanScreen(
                         SegmentedButton(
                             selected = selectedTab == idx,
                             onClick = { selectedTab = idx },
-                            shape = SegmentedButtonDefaults.itemShape(idx, tabs.size)
+                            shape = SegmentedButtonDefaults.itemShape(idx, tabs.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         ) {
                             Text(label)
                         }

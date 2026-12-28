@@ -365,7 +365,11 @@ private fun TransactionEditorSheet(
                     SegmentedButton(
                         selected = type == opt,
                         onClick = { type = opt },
-                        shape = SegmentedButtonDefaults.itemShape(idx, options.size)
+                        shape = SegmentedButtonDefaults.itemShape(idx, options.size),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     ) { Text(label) }
                 }
             }

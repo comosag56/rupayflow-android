@@ -487,7 +487,11 @@ fun MoreScreen(
                                 SegmentedButton(
                                     selected = state.prefs.themeMode == mode,
                                     onClick = { onSetTheme(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
+                                    shape = SegmentedButtonDefaults.itemShape(idx, modes.size),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 ) { Text(label) }
                             }
                         }

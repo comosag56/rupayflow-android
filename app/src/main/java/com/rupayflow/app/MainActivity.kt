@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -233,6 +234,13 @@ private fun MainScaffold(
                     NavigationBarItem(
                         selected = currentTab == idx,
                         onClick = { currentTab = idx },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = RupayTheme.extra.subtleText,
+                            unselectedTextColor = RupayTheme.extra.subtleText
+                        ),
                         icon = {
                             if (tab == NavTab.HOME && state.uncategorized.isNotEmpty()) {
                                 BadgedBox(badge = { Badge { Text("${state.uncategorized.size}") } }) {

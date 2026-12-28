@@ -250,4 +250,43 @@ class TransactionParserTest {
             )
         )
     }
+
+    @Test
+    fun parsesIciciSavingsDebitAndCreditWithoutClippingMerchantOrGrabbingApp() {
+        val debit = parser.parseSms(
+            sender = "VM-ICICIB",
+            body = "ICICI Bank Savings Account XX123 is debited for Rs 95.00 on 28-Dec-26 at 20:29:07 for payment to SHOP ROLLS from UPI App. UPI Ref. No.: 000000000001. Call 18002662 for dispute.",
+            timestamp = 1_700_000_000_000L
+        )
+        assertNotNull(debit)
+        assertEquals(9_500L, debit!!.amountPaise)
+        assertEquals(TransactionType.DEBIT, debit.type)
+        assertEquals("123", debit.accountLast4)
+        assertEquals("Shop Rolls", debit.merchant)
+        assertEquals("000000000001", debit.utrRef)
+
+        val credit = parser.parseSms(
+            sender = "VM-ICICIB",
+            body = "ICICI Bank Savings Account XX123 is credited with Rs 235.00 on 26-Dec-26 at 16:16:14 for payment received from Gatik Example via UPI App. UPI Ref. No.: 000000000002.",
+            timestamp = 1_700_000_000_000L
+        )
+        assertNotNull(credit)
+        assertEquals(23_500L, credit!!.amountPaise)
+        assertEquals(TransactionType.CREDIT, credit.type)
+        assertEquals("123", credit.accountLast4)
+        // Must NOT clip on "at" inside "Gatik" (previously returned "ik Example")
+        assertEquals("Gatik Example", credit.merchant)
+        assertEquals("000000000002", credit.utrRef)
+    }
+
+    @Test
+    fun ignoresTelecomRechargePromoSms() {
+        assertNull(
+            parser.parseSms(
+                sender = "JD-AIRTEL",
+                body = "Paid advantage. Plans start at Rs 499 with unlimited 5G data and 28 days validity.",
+                timestamp = 1_700_000_000_000L
+            )
+        )
+    }
 }

@@ -18,7 +18,7 @@
 
 RupayFlow detects incoming and outgoing UPI payments on your Android phone, brings up a compact floating category picker over whatever app is open, and organizes your spending into budgets, goals, bills, and interactive charts — with zero RupayFlow servers, zero accounts, and zero telemetry.
 
-> **Status:** Public beta (`v2.1.0`). Distributed directly as a signed Android APK rather than through Google Play.
+> **Status:** Public beta (`v2.1.1`). Distributed directly as a signed Android APK rather than through Google Play.
 
 ---
 
