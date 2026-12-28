@@ -22,6 +22,23 @@ RupayFlow detects incoming and outgoing UPI payments on your Android phone, brin
 
 ---
 
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/overview.jpg" width="220" alt="Overview screen with spending rhythm curve" /><br /><sub><b>Overview</b> · Cash flow &amp; spending rhythm</sub></td>
+    <td align="center"><img src="docs/screenshots/insights-donut.jpg" width="220" alt="Insights category donut chart" /><br /><sub><b>Insights</b> · Tap-to-focus breakdown</sub></td>
+    <td align="center"><img src="docs/screenshots/insights-cashflow.jpg" width="220" alt="6-month cash flow grouped bars and net line" /><br /><sub><b>Cash flow</b> · 6-month bars &amp; net line</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/plan-budgets.jpg" width="220" alt="Monthly budgets progress screen" /><br /><sub><b>Budgets</b> · Monthly &amp; category caps</sub></td>
+    <td align="center"><img src="docs/screenshots/plan-goals.jpg" width="220" alt="Savings goals screen with quick contributions" /><br /><sub><b>Goals</b> · Quick savings top-ups</sub></td>
+    <td align="center"><img src="docs/screenshots/plan-bills.jpg" width="220" alt="Recurring bills tracker" /><br /><sub><b>Bills</b> · Recurring subscriptions &amp; dues</sub></td>
+  </tr>
+</table>
+
+---
+
 ## Download & Install
 
 1. Download the latest signed APK from [**Releases**](https://github.com/comosag56/rupayflow-android/releases/latest).
