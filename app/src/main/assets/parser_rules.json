@@ -144,7 +144,7 @@
     "to\\s+(?:a/c|acct?|bank)\\s*[*xX]+([0-9]{3,4})"
   ],
   "utrPatterns": [
-    "(?:upi\\s*(?:ref(?:erence)?|txn|transaction)?\\s*(?:no\\.?|id|#)?|utr|rrn|ref(?:erence)?\\s*(?:no\\.?|id)?)\\s*[:\\-#]?\\s*([0-9A-Za-z]{8,22})"
+    "(?:upi\\s*(?:ref(?:erence)?\\.?|txn|transaction)?\\s*(?:no\\.?|id|#)?|utr|rrn|ref(?:erence)?\\.?\\s*(?:no\\.?|id)?)\\s*[:\\-#]?\\s*([0-9A-Za-z]{8,22})"
   ],
   "upiIdPattern": "([a-zA-Z0-9._\\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,})",
   "merchantPatterns": [
