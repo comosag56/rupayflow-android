@@ -659,6 +659,7 @@ fun InteractiveDailyBarsChart(
 ) {
     val animationsEnabled = rememberAnimationsEnabled()
     val barColor = MaterialTheme.colorScheme.primary
+    val expenseColor = RupayTheme.extra.expense
     val emptyColor = RupayTheme.extra.chartGrid
     val warningColor = RupayTheme.extra.warning
 
@@ -729,7 +730,7 @@ fun InteractiveDailyBarsChart(
                 }
                 drawRoundRect(
                     color = if (pt.amountPaise > 0L) {
-                        if (avgDailyPaise > 0L && pt.amountPaise > avgDailyPaise * 2) RupayTheme.extra.expense.copy(alpha = alpha)
+                        if (avgDailyPaise > 0L && pt.amountPaise > avgDailyPaise * 2) expenseColor.copy(alpha = alpha)
                         else barColor.copy(alpha = alpha)
                     } else emptyColor,
                     topLeft = Offset(x, size.height - baseH),
