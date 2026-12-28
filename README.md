@@ -1,173 +1,114 @@
 <div align="center">
 
-# RupayFlow
+<img src="docs/assets/hero-banner.png" alt="RupayFlow — Automatic UPI tracking for Android, kept completely local" width="100%" />
 
-**Automatic UPI expense tracking for Android — completely offline, private, and open source.**
+<br />
 
 [![Latest Release](https://img.shields.io/github/v/release/comosag56/rupayflow-android?style=flat-square&color=2952CC)](https://github.com/comosag56/rupayflow-android/releases/latest)
 [![Build](https://github.com/comosag56/rupayflow-android/actions/workflows/build-apk.yml/badge.svg)](https://github.com/comosag56/rupayflow-android/actions/workflows/build-apk.yml)
-[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-16845B?style=flat-square)](https://github.com/comosag56/rupayflow-android/releases/latest)
-[![Offline](https://img.shields.io/badge/Sync-Local%20only%20%7C%20Optional%20IMAP-3B62B8?style=flat-square)](#privacy--permissions)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9335)-16845B?style=flat-square)](https://github.com/comosag56/rupayflow-android/releases/latest)
+[![Privacy](https://img.shields.io/badge/Sync-Local%20only%20%7C%20Optional%20IMAP-3B62B8?style=flat-square)](docs/PRIVACY.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-525760?style=flat-square)](LICENSE)
 
-[**Download Latest APK**](https://github.com/comosag56/rupayflow-android/releases/latest) · [**All Releases**](https://github.com/comosag56/rupayflow-android/releases) · [**Report a Missed SMS**](.github/ISSUE_TEMPLATE/bank-sms-format.md)
+[**Download v2.1.1 APK**](https://github.com/comosag56/rupayflow-android/releases/download/v2.1.1/RupayFlow-v2.1.1.apk) · [**Setup Guide**](docs/SETUP.md) · [**Privacy & Security**](docs/PRIVACY.md) · [**Parser Architecture**](docs/PARSERS.md)
 
 </div>
 
 ---
 
-RupayFlow detects incoming and outgoing UPI payments on your Android phone, brings up a compact floating category picker over whatever app is open, and organizes your spending into budgets, goals, bills, and interactive charts — with zero RupayFlow servers, zero accounts, and zero telemetry.
+RupayFlow catches incoming and outgoing UPI payments on Android the moment they happen, pops up a compact floating category picker over whatever app is open, and turns those tagged payments into budgets, savings goals, recurring bills, and interactive charts — with **no servers, no accounts, no ads, and no loan upsells**.
 
-> **Status:** Public beta (`v2.1.1`). Distributed directly as a signed Android APK rather than through Google Play.
-
----
-
-## Screenshots
-
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/screenshots/overview.jpg" width="220" alt="Overview screen with spending rhythm curve" /><br /><sub><b>Overview</b> · Cash flow &amp; spending rhythm</sub></td>
-    <td align="center"><img src="docs/screenshots/insights-donut.jpg" width="220" alt="Insights category donut chart" /><br /><sub><b>Insights</b> · Tap-to-focus breakdown</sub></td>
-    <td align="center"><img src="docs/screenshots/insights-cashflow.jpg" width="220" alt="6-month cash flow grouped bars and net line" /><br /><sub><b>Cash flow</b> · 6-month bars &amp; net line</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/plan-budgets.jpg" width="220" alt="Monthly budgets progress screen" /><br /><sub><b>Budgets</b> · Monthly &amp; category caps</sub></td>
-    <td align="center"><img src="docs/screenshots/plan-goals.jpg" width="220" alt="Savings goals screen with quick contributions" /><br /><sub><b>Goals</b> · Quick savings top-ups</sub></td>
-    <td align="center"><img src="docs/screenshots/plan-bills.jpg" width="220" alt="Recurring bills tracker" /><br /><sub><b>Bills</b> · Recurring subscriptions &amp; dues</sub></td>
-  </tr>
-</table>
+> **Public Beta (`v2.1.1`):** Distributed as a signed Android APK via GitHub Releases (future releases update cleanly in place).
 
 ---
 
-## Download & Install
+## Product Tour
 
-1. Download the latest signed APK from [**Releases**](https://github.com/comosag56/rupayflow-android/releases/latest).
-2. Open the file on your Android phone and approve **Install unknown apps** if prompted.
-3. Launch RupayFlow, go to **Settings → Setup**, and enable these in order:
+<p align="center">
+  <img src="docs/assets/spotlight-overview.png" alt="Overview screen with interactive spending rhythm curve" width="100%" />
+</p>
 
-   | Step | Permission | Why it is needed |
-   | --- | --- | --- |
-   | 1 | **Allow restricted settings** *(Android 13+)* | Tap **Open App Info** → **`⋮`** (top right) → **Allow restricted settings** so Android unlocks Notification Access for sideloaded APKs. |
-   | 2 | **Bank SMS access** | Detects bank debit/credit alerts and powers optional history import. |
-   | 3 | **Notification access** | Reads live payment alerts from GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, WhatsApp Pay, and bank apps — works even if banks stop sending SMS. |
-   | 4 | **Display over other apps** | Draws the floating category popup right after a payment. |
-   | 5 | **Notifications** | Shows fallback categorize prompts and budget limit alerts. |
-   | 6 | **Unrestricted battery** | Keeps background detection from being killed by the OS. |
+<p align="center">
+  <img src="docs/assets/spotlight-insights.png" alt="Insights screen with tap-to-focus category donut chart" width="100%" />
+</p>
 
-4. *(Optional)* Use **Settings → Import past bank SMS** (30 days, 90 days, or 1 year) to populate your history right away.
-
-> **Coming from an older debug APK?** Export a JSON backup first, uninstall the debug build once, then install the signed Release APK. Future releases use the same signing key and update cleanly in place.
+<p align="center">
+  <img src="docs/assets/spotlight-plan.png" alt="Plan workspace showing Budgets, Savings Goals, and Recurring Bills" width="100%" />
+</p>
 
 ---
 
-## Highlights
+## Triple-Engine Detection
 
-- **Triple-engine capture:** Combines bank SMS (`BroadcastReceiver`), live app notifications (`NotificationListenerService` across 14 payment and banking apps), and **optional bank alert email sync** over TLS (`IMAP + App Password`) as a future-proof fallback if banks turn off SMS alerts.
-- **Built-in noise filtering:** Ignores OTPs, failed payments, mandates, collect requests, promos, reward-point messages, and ordinary WhatsApp chats (such as `"Sent 3 videos"` or messages merely mentioning rupees). Requires an explicit currency marker for notification parsing and checks `Notification.CATEGORY_MESSAGE` / `MessagingStyle` metadata before parsing chat apps.
-- **Cross-source deduplication:** Exact UTR/reference matches always merge. Fuzzy matches (same amount + direction within ±120s) merge **only across different sources** (`SMS` ↔ `NOTIFICATION`), so back-to-back payments of the same amount stay separate.
-- **Self-transfer detection:** Matches your configured UPI IDs, tracked account last 4 digits, and opposite-direction same-amount pairs across different accounts within ±5 minutes so internal transfers never inflate spending.
-- **Floating overlay prompt:** Android 14+ compliant `specialUse` foreground service with swipe-to-dismiss, vector category chips, optional notes, merchant auto-tag rules, and quick **Transfer / Hide / Later** actions.
-- **Five focused tabs:**
-  - **Home:** Net cash flow readout with animated counters, monthly budget bar, interactive Bézier spending curve with daily budget pace line and touch scrubbing, category strip, and recent activity.
-  - **Ledger:** Instant search, pill filters, date-grouped daily totals, manual cash/card entry, edit/delete, split notes, and tags.
-  - **Insights:** Tap-to-focus donut chart, 6-month income vs. spent bars with net savings line, daily spend bars with average reference line, and top merchants.
-  - **Plan:** Overall and per-category **Budgets** (with threshold alerts), **Savings Goals**, and **Recurring Bills** with auto-matching.
-  - **Settings:** Guided permission setup, SMS history import, accounts and wallets, own UPI IDs, custom categories, merchant auto-tag rules, **CSV export**, **JSON backup/restore**, **biometric/screen-lock gate**, and Dark / Light / System themes.
+Banks and payment apps notify you in different ways. RupayFlow combines three local engines and deduplicates across them automatically — so payments are caught instantly today and stay resilient if banks stop sending SMS later.
 
----
+| Engine | Speed | How it works |
+| --- | --- | --- |
+| **Bank SMS** | Instant (~1s) | Parses debit/credit alerts across 21 Indian bank sender IDs. Also supports 30/90/365-day history import. |
+| **App Notifications** | Instant (~1s) | Reads live alerts from GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, WhatsApp Pay, and major bank apps — with strict chat-message filtering. |
+| **Email Alerts** *(optional)* | Every 15 min | Connects directly to your IMAP inbox over TLS (port 993) with an App Password encrypted in Android Keystore. Off by default. |
 
-## How Detection Works
-
-```mermaid
-flowchart LR
-    SMS["Bank SMS\n(SmsReceiver)"] --> P["TransactionParser\n(parser_rules.json)"]
-    NTF["App Notifications\n(UpiNotificationListener)"] --> G{"Chat app\nfilter"}
-    G --> P
-    EML["Optional Email Alerts\n(IMAP TLS + WorkManager)"] --> P
-    P --> D["TransactionDeduplicator\n(UTR + cross-source fuzzy)"]
-    D --> S["SelfTransferDetector\n(own UPIs + ±5m pairs)"]
-    S --> R["MerchantRuleMatcher\n& Recurring bill match"]
-    R --> DB[("Room SQLite\n(on-device only)")]
-    DB --> UI["Floating Overlay\nor Notification fallback"]
-```
+- **No duplicate counting:** Exact UTR/reference IDs always merge across sources; fuzzy matches merge only across *different* sources so back-to-back ₹20 payments stay separate.
+- **No false WhatsApp or promo popups:** Drops OTPs, failed transactions, mandates, recharge promos, reward-point notices, and ordinary WhatsApp chats (like *"Sent 3 videos"*).
+- **Self-transfer aware:** Pairs opposite-direction same-amount transactions across your own accounts within ±5 minutes and matches configured UPI IDs so internal transfers never inflate spending.
 
 ---
 
-## Privacy & Permissions
+## Quick Start
 
-RupayFlow has **no backend server, no accounts, no ads, and no telemetry.** All financial data stays locally in Room (SQLite) unless you explicitly export a CSV or backup file.
+1. Download [**`RupayFlow-v2.1.1.apk`**](https://github.com/comosag56/rupayflow-android/releases/download/v2.1.1/RupayFlow-v2.1.1.apk) from [**Releases**](https://github.com/comosag56/rupayflow-android/releases/latest) *(12.6 MB · signed release build)*.
+2. Install on Android 8.0+ (allow **Install unknown apps** if prompted).
+3. Open **Settings → Setup** and follow the checklist (on Android 13+, start with **Open App Info → `⋮` → Allow restricted settings** to unlock Notification Access).
+4. *(Optional)* Import past bank SMS (30 / 90 days / 1 year) or enable **Email alerts (optional)** with an App Password.
 
-Network permissions (`INTERNET`, `ACCESS_NETWORK_STATE`) are used **only when you turn on optional Email Sync**, connecting directly from your phone to your chosen IMAP server over TLS (port 993). Only known bank/UPI sender domains are queried on the server, messages are read with `BODY.PEEK` (your read/unread status never changes), and your App Password is encrypted with an **Android Keystore AES-256-GCM** key and excluded from backups.
+See [**docs/SETUP.md**](docs/SETUP.md) for OEM battery tips (Xiaomi HyperOS, OnePlus, Samsung, Realme, Vivo) and provider-by-provider App Password steps.
 
-| Permission | Purpose |
+---
+
+## Documentation
+
+| Guide | What's inside |
 | --- | --- |
-| `RECEIVE_SMS`, `READ_SMS` | Parse bank transaction SMS alerts and optional historical import. |
-| `BIND_NOTIFICATION_LISTENER_SERVICE` | Read payment notifications from supported UPI and banking apps. |
-| `SYSTEM_ALERT_WINDOW` | Show the floating category picker overlay above other apps. |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Required on Android 14+ while the floating popup is active. |
-| `POST_NOTIFICATIONS` | Display fallback categorize notifications and budget alerts. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prevent aggressive background task killing. |
-| `USE_BIOMETRIC` | Optional fingerprint, face, or device-credential app lock. |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Used **only** for optional IMAP Email Sync (off by default). Connects directly to your own email provider over TLS. |
-
-Supported notification packages are listed in [`app/src/main/assets/parser_rules.json`](app/src/main/assets/parser_rules.json) (GPay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, WhatsApp Pay, iMobile, HDFC Bank, YONO SBI, Axis Mobile, Kotak811, Jupiter, and Fi Money).
-
----
-
-## Troubleshooting
-
-- **Notification access is greyed out:** Android 13+ blocks sensitive access for sideloaded APKs until you open **App Info → `⋮` → Allow restricted settings**.
-- **Popup didn't appear after a payment:** Confirm **Display over other apps** and **Unrestricted battery** are enabled. Payments caught while the screen is locked or overlay is blocked are still saved to your unsorted queue with a fallback notification.
-- **Google Play Protect warning:** Play Protect flags unfamiliar sideloaded apps that request SMS access. Inspect the source code here or build your own APK via GitHub Actions.
-- **Missing bank SMS or false popup:** Open a [parser issue](.github/ISSUE_TEMPLATE/bank-sms-format.md) with a **redacted** sample message.
+| [**Setup Guide**](docs/SETUP.md) | Installation, Android 13–15 Restricted Settings, OEM battery settings, IMAP App Password setup, troubleshooting |
+| [**Privacy & Security**](docs/PRIVACY.md) | Permission-by-permission audit, local Room SQLite storage, Android Keystore AES-256-GCM encryption, `BODY.PEEK` read-only inbox guarantee |
+| [**Parser & Engine Docs**](docs/PARSERS.md) | Architecture diagram, supported banks/apps, noise filtering, deduplication rules, adding new bank templates |
 
 ---
 
 ## Tech Stack
 
 - **Language & Build:** Kotlin `2.0.21`, Gradle `8.9` (Version Catalog), AGP `8.7.0`, KSP `2.0.21-1.0.27`
-- **UI & Motion:** Jetpack Compose (BOM `2024.12.01`), Material 3, custom `Canvas` interactive charts, system Reduce Motion support
-- **Data & Security:** Room `2.6.1`, DataStore Preferences `1.1.1`, `kotlinx.serialization`, AndroidX Biometric `1.1.0`
-- **Testing & CI:** JUnit 4 unit tests covering parser templates, WhatsApp/media false positives, deduplication, self-transfer detection, rule matching, and analytics — run automatically on every push via GitHub Actions.
+- **UI & Motion:** Jetpack Compose (BOM `2024.12.01`), Material 3, custom interactive `Canvas` charts, system Reduce Motion support
+- **Storage & Sync:** Room `2.6.1`, DataStore Preferences `1.1.1`, `kotlinx.serialization`, WorkManager `2.10.0`, custom zero-dependency TLS IMAP4rev1 client, AndroidX Biometric `1.1.0`
+- **Tests & CI:** 30 JUnit 4 unit tests (parser templates, WhatsApp/promo rejection, ICICI/UTR matching, cross-source dedup, self-transfers, MIME decoding, analytics) run automatically on every push and release tag.
 
 ---
 
 ## Contributing
 
-Bug reports and parser improvements are welcome. Because Indian bank SMS formats change regularly, the parser rules live in a single JSON file:
-
-- [`app/src/main/assets/parser_rules.json`](app/src/main/assets/parser_rules.json) — sender IDs, ignore keywords, bank templates, and app package mappings.
-- [`app/src/test/java/com/rupayflow/app/domain/parser/TransactionParserTest.kt`](app/src/test/java/com/rupayflow/app/domain/parser/TransactionParserTest.kt) — add a regression test for every new or fixed template.
-
-When reporting a message format in an issue, always **redact** account numbers, UTR/reference IDs, phone numbers, UPI IDs, personal names, and real balances.
+Missed a bank SMS format or hit a false popup? Open a [**Missed Bank SMS / UPI Notification**](.github/ISSUE_TEMPLATE/bank-sms-format.md) issue with a **redacted** sample (swap account digits, names, UTRs, UPI IDs, and balances with placeholders — see [Privacy & Security](docs/PRIVACY.md#reporting-bank-sms-formats-safely)).
 
 <details>
-<summary><strong>Building from source & publishing releases (maintainers)</strong></summary>
+<summary><strong>Building from source &amp; publishing signed releases</strong></summary>
 
-### Local build (Android Studio or CLI)
+### Build locally
 ```bash
 git clone https://github.com/comosag56/rupayflow-android.git
 cd rupayflow-android
-./gradlew testDebugUnitTest assembleDebug   # or: gradle testDebugUnitTest assembleDebug
+gradle testDebugUnitTest assembleDebug
 ```
 
-### Signed releases via GitHub Actions
-Configure these 4 repository secrets (**Settings → Secrets and variables → Actions**):
-- `SIGNING_KEYSTORE_BASE64` — base64-encoded PKCS#12 / JKS keystore
+### Signed CI releases
+Configure these repository secrets (**Settings → Secrets and variables → Actions**):
+- `SIGNING_KEYSTORE_BASE64`
 - `SIGNING_KEYSTORE_PASSWORD`
 - `SIGNING_KEY_ALIAS`
 - `SIGNING_KEY_PASSWORD`
 
-Generate a keystore once (never commit `.jks` or `.keystore` files):
+Push a version tag to run unit tests, build a signed release APK, and publish a GitHub Release automatically:
 ```bash
-keytool -genkeypair -v -keystore rupayflow-release.jks -alias rupayflow \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Push a version tag to run tests, build a signed release APK, and publish a GitHub Release automatically:
-```bash
-git tag -a v2.0.1 -m "RupayFlow v2.0.1"
-git push origin v2.0.1
+git tag -a v2.1.2 -m "RupayFlow v2.1.2"
+git push origin v2.1.2
 ```
 
 </details>
